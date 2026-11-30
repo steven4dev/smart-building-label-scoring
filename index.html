@@ -92,13 +92,17 @@
     border: 1px solid var(--border);
     color: var(--text2);
     border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 16px;
+    padding: 5px 7px;
     cursor: pointer;
     transition: all 0.15s;
-    line-height: 1;
+    line-height: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
   }
+  .theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .theme-btn:hover { border-color: var(--accent); color: var(--accent); }
 
   /* iOS-style version toggle */
@@ -662,12 +666,8 @@
   <div class="header-top">
     <h1 id="mainTitle">🏢 智慧建築評估 <span>計分工具</span></h1>
     <div style="display:flex;align-items:center;gap:8px">
-      <div class="version-toggle" id="versionToggle">
-        <span class="toggle-pill" id="versionPill"></span>
-        <button class="version-btn" onclick="switchVersion('2016')">2016版</button>
-        <button class="version-btn active" onclick="switchVersion('2024')">2024版</button>
-      </div>
-      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="切換亮/暗主題">🌙</button>
+      <div class="version-toggle" id="versionToggle"></div>
+      <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="切換亮/暗主題" aria-label="切換亮/暗主題"></button>
     </div>
   </div>
   <div class="label-bar" id="labelBar">
@@ -742,7 +742,7 @@
 // ============================================================
 
 const VERSION_2016 = {
-  id: 'sb2016', label: '智慧建築 2016', family: 'sb', icon: '🏢',
+  id: 'sb2016', version: '2016', label: '智慧建築 2016', family: 'sb', icon: '🏢',
   hasTypes: true, maxMode: 'sum', passChip: true,
   maxScore: 200,
   levels: [
@@ -1122,7 +1122,7 @@ const VERSION_2016 = {
 };
 
 const VERSION_2024 = {
-  id: 'sb2024', label: '智慧建築 2024', family: 'sb', icon: '🏢',
+  id: 'sb2024', version: '2024', label: '智慧建築 2024', family: 'sb', icon: '🏢',
   hasTypes: false, maxMode: 'fixed',
   maxScore: 240,
   levels: [
@@ -1434,8 +1434,8 @@ const _gGate = (id, label, note) => ({ id, label, note, type: 'gate' });
 const _gF = (id, label, fn, max, o) => Object.assign({ id, label, type: 'formula', fn, max,
   inputs: [{ k: 'd', label: o.dLabel }].concat(o.withBase ? [{ k: 'b', label: o.bLabel }] : []) }, o);
 
-const VERSION_EEWH = {
-  id: 'eewh', label: '綠建築 EEWH-BC 2023', family: 'gb', icon: '🌿',
+const VERSION_EEWH2023 = {
+  id: 'eewh2023', version: '2023', label: '綠建築 EEWH-BC 2023', family: 'gb', icon: '🌿',
   hasTypes: false, maxMode: 'sum', maxScore: 0,
   banner: '資料來源：內政部建築研究所《綠建築評估手冊—基本型(EEWH-BC)》2019 版第 1 章（取得標章條件、等級表）、台灣建築中心「2023版-基本型(BC)修正函版」評定書格式表 D-1／D-2（RS 公式、得分上限，114/7/1 起適用）。取得標章的必要指標只有「日常節能」「水資源」兩項，其餘七項指標無合格與否之認定。申請適用哪一版手冊依建築執照申請日或評定申請日而定；日常節能公式於修正函前後不同。2026 年版（六大指標）已發行但尚未列入官方適用版本表，本工具尚未收錄。正式送審請以官方計算表為準。',
   levels: [
@@ -1513,7 +1513,74 @@ const VERSION_EEWH = {
       ]}]),
   ]
 };
-VERSION_EEWH.easy = {};
+VERSION_EEWH2023.easy = {};
+
+// ============================================================
+// 綠建築 EEWH-BC 2026年版（六大指標）
+// 資料來源：內政部建築研究所《2026年版綠建築評估手冊—基本型(EEWH-BC)》
+//   表1.6 配分、表1.7 六大指標計分法、表1.9 等級界線、2-1／2-3／2-6 各指標評估法
+// 注意：官方「適用版本」表尚未列入本版；請依建照申請日或評定申請日選擇版本。
+//       本版「綠建築創新設計優惠加分」（由認定小組核定）未收錄，可於各指標直接填入含加分之 RS 值。
+// ============================================================
+const EEWH26_UM = [ // 表2-1.2 都市化修正係數 UM（以代號儲存，因 B、E 係數相同）
+  { key: 'A', val: 0.71, label: 'A 環境敏感區位／法定山坡地 0.71' },
+  { key: 'B', val: 0.91, label: 'B 海岸區域 0.91' },
+  { key: 'C', val: 0.83, label: 'C 公園用地／農業區、風景區、特定專用區 0.83' },
+  { key: 'D', val: 1.0,  label: 'D 上述以外之都市計畫範圍內基地 1.0' },
+  { key: 'E', val: 0.91, label: 'E 科學園區／區域計畫範圍內其他基地 0.91' },
+];
+const _gF2 = (id, label, calc, max, inputs) => ({ id, label, type: 'formula', calc, max, inputs });
+const VERSION_EEWH2026 = {
+  id: 'eewh2026', version: '2026', label: '綠建築 EEWH-BC 2026（六大指標）', family: 'gb', icon: '🌿',
+  hasTypes: false, maxMode: 'sum', maxScore: 0,
+  banner: '2026年版（六大指標）：生物多樣性（含原綠化量）14、基地保水 9、建築能效 34、低蘊含碳 18、室內環境 15、水資源 10，合計 100 分。必要指標為「建築能效」與「水資源」，其餘四項無合格與否之認定。官方「適用版本」表尚未列入本版，請依建照申請日或評定申請日選擇 2023 或 2026 版。綠建築創新設計優惠加分未收錄；正式送審請以官方計算表為準。',
+  levels: [
+    { name: '合格級',  min: 0,  cls: 'level-pass',    tcls: 't-pass',    icon: '✅', color: '#3fb950' },
+    { name: '🥉 銅級',   min: 42, cls: 'level-copper',  tcls: 't-copper',  icon: '🥉', color: '#b87333' },
+    { name: '🥈 銀級',   min: 50, cls: 'level-silver',  tcls: 't-silver',  icon: '🥈', color: '#94a3b8' },
+    { name: '🏆 黃金級', min: 58, cls: 'level-gold',    tcls: 't-gold',    icon: '🏆', color: '#fbbf24' },
+    { name: '💎 鑽石級', min: 71, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
+  ],
+  gateCheck: VERSION_EEWH2023.gateCheck, // 必要指標：僅檢查 required 者
+  indicators: [
+    _gInd('h1', '生物多樣性', '🦋', 3, '生態', false, 14, [
+      { id: 'h1_1', label: '1.1 生物多樣性指標（含原綠化量）RS1 ≤ 14', items: [
+        _gF2('h1_1_s', 'RS1 = UM × 10.6 × [(TCO₂−TCO₂c)/TCO₂c] + 1.5 + ΣBDi',
+          v => v.um * 10.6 * ((v.t - v.tc) / v.tc) + 1.5 + v.bd, 14, [
+            { k: 'um', label: '都市化修正係數 UM', defKey: 'D', options: EEWH26_UM },
+            { k: 't', label: '設計值 TCO₂' }, { k: 'tc', label: '基準值 TCO₂c' },
+            { k: 'bd', label: '生態加減計分 ΣBDi', def: 0 } ]),
+      ]}]),
+    _gInd('h2', '基地保水', '💧', 1, '生態', false, 9, [
+      { id: 'h2_1', label: '2.1 基地保水指標 λ（RS2 ≤ 9；地下水位深度小於 1m 免評估者 RS2 = 1.5）', items: [
+        _gF2('h2_1_s', 'RS2 = 4.0 × [(λ−λc)/λc] + 1.5', v => 4.0 * ((v.d - v.b) / v.b) + 1.5, 9,
+          [{ k: 'd', label: '設計值 λ' }, { k: 'b', label: '基準值 λc' }]),
+      ]}]),
+    _gInd('h3', '建築能效', '⚡', 4, '節能', true, 34, [
+      { id: 'h3_1', label: '3.1 建築能效指標 SCOREEE（RS3 ≤ 34）', items: [
+        _gGate('h3_1_p', '建築能效合格（SCOREEE ≥ 75 分民間建築／≥ 80 分公有建築）'),
+        _gF2('h3_1_s', 'RS3 = 0.68 × (SCOREEE − 50)', v => 0.68 * (v.d - 50), 34,
+          [{ k: 'd', label: '設計值 SCOREEE' }]),
+      ]}]),
+    _gInd('h4', '低蘊含碳', '🌫', 6, '減廢', false, 18, [
+      { id: 'h4_1', label: '4.1 低蘊含碳指標 CFR（RS4 ≤ 18）', items: [
+        _gF2('h4_1_s', 'RS4 = 0.45 × 減碳率 CFR(%)', v => 0.45 * v.d, 18,
+          [{ k: 'd', label: '減碳率 CFR (%)' }]),
+      ]}]),
+    _gInd('h5', '室內環境', '🏠', 7, '健康', false, 15, [
+      { id: 'h5_1', label: '5.1 室內環境指標 IE（RS5 ≤ 15）', items: [
+        _gF2('h5_1_s', 'RS5 = 18.67 × [(IE−60)/60] + 1.5', v => 18.67 * ((v.d - 60) / 60) + 1.5, 15,
+          [{ k: 'd', label: '設計值 IE' }]),
+      ]}]),
+    _gInd('h6', '水資源', '🚰', 2, '健康', true, 10, [
+      { id: 'h6_1', label: '6.1 水資源指標 WI（RS6 ≤ 10）', items: [
+        _gGate('h6_1_p', '水資源指標合格（RS6 > 3.5）'),
+        _gF2('h6_1_s', 'RS6 = 2.50 × [(WI−2.00)/2.00] + 1.5', v => 2.5 * ((v.d - 2) / 2) + 1.5, 10,
+          [{ k: 'd', label: '設計值 WI' }]),
+      ]}]),
+  ]
+};
+VERSION_EEWH2026.easy = {};
 
 // ============================================================
 // AI建議取分項目（true=check項目勾選、數字=tier建議取分值）
@@ -1600,12 +1667,14 @@ VERSION_2024.easy = EASY_2024;
 // SCHEMES（評估制度註冊表）與 STATE
 // 新增制度：定義 VERSION_xxx 並加進 SCHEMES 即可，引擎不必再改
 // ============================================================
-const SCHEMES = { sb2016: VERSION_2016, sb2024: VERSION_2024, eewh: VERSION_EEWH };
+const SCHEMES = { sb2016: VERSION_2016, sb2024: VERSION_2024, eewh2023: VERSION_EEWH2023, eewh2026: VERSION_EEWH2026 };
+const FAMILIES = { sb: '智慧建築', gb: '綠建築' };
+const versionsOf = fam => Object.values(SCHEMES).filter(v => v.family === fam).map(v => v.version);
 const STATE = {}; // schemeId -> { scores, countChecks, cableTypes }（各制度分數互不干擾）
 function stateOf(id) {
   return STATE[id] || (STATE[id] = { scores: {}, countChecks: {}, cableTypes: {} });
 }
-let currentVersion = '2024';          // 智慧建築使用的版本（2016 / 2024）
+const currentVersions = { sb: '2024', gb: '2023' }; // 各標章目前選用的版本
 let currentScheme = 'sb2024';         // 目前編輯中的制度
 let enabledLabels = { sb: true, gb: false }; // 本案需要的標章（至少一個）
 let currentType = 'office'; // office, residential, commercial
@@ -1614,7 +1683,7 @@ function setScheme(id) {
   currentScheme = id;
   ({ scores, countChecks, cableTypes } = stateOf(id));
 }
-const familyScheme = fam => fam === 'gb' ? 'eewh' : 'sb' + currentVersion;
+const familyScheme = fam => (fam === 'gb' ? 'eewh' : 'sb') + currentVersions[fam];
 let lastSelectAll = null; // null=none, false=不含加分, true=全加分, 'easy'=AI建議
 const openIndIds = new Set(); // tracks which indicator bodies are currently open
 
@@ -1678,9 +1747,20 @@ function getFormulaScore(item) {
   const o = num(v.o);
   if (isFinite(o)) raw = o;
   else {
-    const d = num(v.d), b = num(v.b);
-    const needB = item.inputs.some(i => i.k === 'b');
-    if (isFinite(d) && (!needB || (isFinite(b) && b !== 0))) raw = item.fn(d, b);
+    const vals = {};
+    let ok = true;
+    for (const inp of item.inputs) {
+      if (inp.options) { // 下拉選項：以代號查係數，未選用預設
+        const opt = inp.options.find(o => o.key === v[inp.k]) || inp.options.find(o => o.key === inp.defKey);
+        vals[inp.k] = opt.val;
+        continue;
+      }
+      const x = num(v[inp.k]);
+      if (isFinite(x)) vals[inp.k] = x;
+      else if ('def' in inp) vals[inp.k] = inp.def; // 有預設值者可留白
+      else ok = false;
+    }
+    if (ok) raw = item.calc ? item.calc(vals) : item.fn(vals.d, vals.b);
   }
   if (!isFinite(raw)) return 0;
   return Math.round(Math.min(Math.max(raw, 0), item.max) * 100) / 100;
@@ -2070,8 +2150,13 @@ function renderItem(item) {
     const inp = (k, label, ph) => `<label class="num-hint" style="margin:0 6px 0 0">${label} ` +
       `<input type="number" class="num-input" step="any" id="f_${item.id}_${k}" value="${fv[k] === undefined ? '' : fv[k]}" ` +
       `placeholder="${ph}" oninput="onFormula('${item.id}','${k}',this.value)"></label>`;
+    const sel = i => { const cur = fv[i.k] === undefined ? i.defKey : fv[i.k];
+      return `<label class="num-hint" style="margin:0 6px 0 0">${i.label} ` +
+        `<select class="num-input" style="width:auto" id="f_${item.id}_${i.k}" onchange="onFormula('${item.id}','${i.k}',this.value)">` +
+        i.options.map(o => `<option value="${o.key}"${o.key === cur ? ' selected' : ''}>${o.label}</option>`).join('') +
+        `</select></label>`; };
     controlHtml = '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
-      item.inputs.map(i => inp(i.k, i.label, '')).join('') +
+      item.inputs.map(i => i.options ? sel(i) : inp(i.k, i.label, 'def' in i ? i.def : '')).join('') +
       inp('o', '或直接填得分', '選填') + `<span class="num-hint">上限 ${item.max} 分</span></div>`;
     ptsText = curScore > 0 ? `+${curScore}分` : `0分`;
   } else if (item.type === 'number') {
@@ -2125,7 +2210,7 @@ function renderItem(item) {
   const easyMap = getVersionData().easy || {};
   const isEasy = item.id in easyMap;
   const easyTag = isEasy && !isNA ? '<span class="easy-chip">💡 AI建議</span>' : '';
-  const refNum = item.id.replace(/^[ig]/, '').replace(/_/g, '.');
+  const refNum = item.id.replace(/^[a-z]/, '').replace(/_/g, '.');
   // For tier items, note is parsed into per-tier checkboxes — skip the inline note block
   const noteBlock = (item.note && item.type !== 'tier' && item.type !== 'count') ? `<div class="item-note">${item.note}</div>` : '';
   const labelHtml = `<div class="item-ref">§ ${refNum}</div><div class="item-label${isNA ? ' na' : ''}" style="${isNA ? 'color:var(--text3)' : ''}">${item.label}${isNA ? '<span class="na-chip">不適用</span>' : ''}${easyTag}</div>${noteBlock}`;
@@ -2379,16 +2464,28 @@ function slidePill(pillId, activeBtn) {
   pill.style.width = activeBtn.offsetWidth + 'px';
 }
 
+// 目前標章的版本切換鈕（依 SCHEMES 動態產生，新增版本不必改 HTML）
+function renderVersionToggle() {
+  const fam = activeFamily();
+  const box = document.getElementById('versionToggle');
+  const cur = currentVersions[fam];
+  box.innerHTML = '<span class="toggle-pill" id="versionPill"></span>' +
+    versionsOf(fam).map(v => `<button class="version-btn${v === cur ? ' active' : ''}" onclick="switchVersion('${v}')">${v}版</button>`).join('');
+  const pill = document.getElementById('versionPill');
+  pill.style.transition = 'none';
+  slidePill('versionPill', box.querySelector('.version-btn.active'));
+  requestAnimationFrame(() => { pill.style.transition = ''; });
+}
+
 function switchVersion(ver) {
-  const anim = ver === '2024' ? 'anim-right' : 'anim-left';
-  currentVersion = ver;
+  const fam = activeFamily();
+  const list = versionsOf(fam);
+  if (!list.includes(ver)) return;
+  const anim = list.indexOf(ver) > list.indexOf(currentVersions[fam]) ? 'anim-right' : 'anim-left';
+  currentVersions[fam] = ver;
   lastSelectAll = null;
   openIndIds.clear();
-  document.querySelectorAll('.version-btn').forEach(b => {
-    b.classList.toggle('active', b.textContent === ver + '版');
-  });
-  slidePill('versionPill', document.querySelector('.version-btn.active'));
-  setScheme('sb' + ver);
+  setScheme(familyScheme(fam));
   refreshChrome();
   renderContent(anim);
 }
@@ -2415,12 +2512,11 @@ function refreshChrome() {
   document.getElementById('viewTabs').classList.toggle('visible', both);
   document.getElementById('tabSb').classList.toggle('active', data.family === 'sb');
   document.getElementById('tabGb').classList.toggle('active', data.family === 'gb');
-  document.getElementById('versionToggle').style.display = data.family === 'sb' ? '' : 'none';
+  renderVersionToggle();
   document.getElementById('typeBar').classList.toggle('visible', !!data.hasTypes);
   const title = both ? '🏢🌿 智慧＋綠建築整合評估' : (enabledLabels.gb ? '🌿 綠建築評估' : '🏢 智慧建築評估');
   document.getElementById('mainTitle').innerHTML = `${title} <span>計分工具</span>`;
   requestAnimationFrame(() => {
-    slidePill('versionPill', document.querySelector('.version-btn.active'));
     slidePill('typePill', document.querySelector('.type-btn.active'));
     updateHeaderHeight();
   });
@@ -2480,10 +2576,14 @@ function togglePanel() {
 }
 
 // ── Theme ────────────────────────────────────────────────────
+const THEME_ICON_SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/>' +
+  '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+const THEME_ICON_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = theme === 'dark' ? '🌞' : '🌙';
+  // 線條圖示：深色模式顯示太陽（點擊切換為亮色），亮色模式顯示月亮
+  if (btn) btn.innerHTML = theme === 'dark' ? THEME_ICON_SUN : THEME_ICON_MOON;
 }
 function toggleTheme() {
   const cur = document.documentElement.getAttribute('data-theme') || 'dark';
