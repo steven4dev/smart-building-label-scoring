@@ -1674,7 +1674,9 @@ const STATE = {}; // schemeId -> { scores, countChecks, cableTypes }（各制度
 function stateOf(id) {
   return STATE[id] || (STATE[id] = { scores: {}, countChecks: {}, cableTypes: {} });
 }
-const currentVersions = { sb: '2024', gb: '2023' }; // 各標章目前選用的版本
+// 各標章目前選用的版本：預設為該標章 SCHEMES 中最新的一版
+const latestVersion = fam => versionsOf(fam).slice().sort().pop();
+const currentVersions = Object.fromEntries(Object.keys(FAMILIES).map(f => [f, latestVersion(f)]));
 let currentScheme = 'sb2024';         // 目前編輯中的制度
 let enabledLabels = { sb: true, gb: false }; // 本案需要的標章（至少一個）
 let currentType = 'office'; // office, residential, commercial
