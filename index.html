@@ -1403,37 +1403,41 @@ const VERSION_2024 = {
 };
 
 // ============================================================
-// 綠建築 EEWH-BC（基本型）
-// 等級門檻：RS 九大指標全評估（新北市建築師公會 2023/06 簡報；綠建築執行說明）
-//   合格 20≦RS<37、銅 37≦RS<45、銀 45≦RS<53、黃金 53≦RS<64、鑽石 RS≧64
-// 取得標章條件：至少通過 4 項指標，且必須含「日常節能」「水資源」兩項必要指標
-// ⚠ 各指標配分上限為二手資料整理，verified:false 者尤其需對照
-//   《綠建築評估手冊—基本型(EEWH-BC) 2023年版》修正。只需改 EEWH_CAPS 即可。
+// 綠建築 EEWH-BC（基本型）2023年版（114/7/1 起適用之修正函版）
+// 資料來源：台灣建築中心 綠建築評定「2023版-基本型(BC)修正函版」評定書格式
+//   表D-1 分級評估計分表（各指標公式與得分上限）
+//   表D-2 分級評分基準（等級 RS 範圍）  https://gb.tabc.org.tw/modules/pages/download
+// 注意：RS 公式係照評定書格式轉錄；正式送審請以官方計算表為準。
 // ============================================================
-const EEWH_CAPS = {
-  g1: { max: 9,  verified: true  },   // 生物多樣性
-  g2: { max: 9,  verified: true  },   // 綠化量
-  g3: { max: 9,  verified: true  },   // 基地保水
-  g4: { max: 25, verified: false },   // 日常節能（外殼9 + 空調16 為舊版資料）
-  g5: { max: 8,  verified: true  },   // CO2減量
-  g6: { max: 8,  verified: true  },   // 廢棄物減量
-  g7: { max: 17, verified: false },   // 室內環境（暫定，未查到來源）
-  g8: { max: 8,  verified: true  },   // 水資源（有資料顯示2023版範例得分達9.0，待核對）
-  g9: { max: 5,  verified: true  },   // 污水垃圾改善
-};
 const _gAll = n => ({ office: n, residential: n, commercial: n });
-function _gInd(id, label, icon, color, category, required, subcats) {
-  const c = EEWH_CAPS[id];
-  return { id, label, icon, color, category, required, verified: c.verified,
-           maxByType: _gAll(c.max), subcats };
+// 表D-1 各指標得分公式（d=設計值，b=基準值）
+const EEWH_F = {
+  bd:  (d, b) => 18.75 * ((d - b) / b) + 1.5,   // RS1 生物多樣性 BD
+  tco2:(d, b) => 6.81  * ((d - b) / b) + 1.5,   // RS2 綠化量 TCO2
+  lam: (d, b) => 4.00  * ((d - b) / b) + 1.5,   // RS3 基地保水 λ
+  eev: d => 11.30 * (d - 0.20),                 // RS41 外殼節能 EEV（EEVc=0.20）
+  eac: d => 53.30 * (0.80 - d),                 // RS42 空調節能 EAC（EACc=0.80）
+  el:  d => 23.30 * (0.80 - d),                 // RS43 照明節能 EL（ELc=0.80）
+  see: d => 32.00 * ((d - 50) / 40),            // RS4  建築能效 SCOREEE（替代 RS41~43）
+  co2: d => 19.40 * ((0.82 - d) / 0.82) + 1.5,  // RS5 CO2減量 CCO2（CCO2c=0.82）
+  pi:  d => 13.13 * ((3.30 - d) / 3.30) + 1.5,  // RS6 廢棄物減量 PI（PIc=3.30）
+  ie:  d => 18.67 * ((d - 60) / 60) + 1.5,      // RS7 室內環境 IE（IEc=60）
+  wi:  d => 2.50  * ((d - 2) / 2) + 1.5,        // RS8 水資源 WI（WIc=2.00）
+  gi:  d => 5.15  * ((d - 10) / 10) + 1.5,      // RS9 污水垃圾改善 GI（GIc=10）
+};
+function _gInd(id, label, icon, color, category, required, max, subcats, extra) {
+  return Object.assign({ id, label, icon, color, category, required, verified: true,
+           maxByType: _gAll(max), subcats }, extra || {});
 }
 const _gGate = (id, label, note) => ({ id, label, note, type: 'gate' });
-const _gNum = (id, label, max, note) => ({ id, label, note, type: 'number', max });
+// 公式項目：依設計值自動計分；withBase=true 時基準值需自行填入（依基地而異）
+const _gF = (id, label, fn, max, o) => Object.assign({ id, label, type: 'formula', fn, max,
+  inputs: [{ k: 'd', label: o.dLabel }].concat(o.withBase ? [{ k: 'b', label: o.bLabel }] : []) }, o);
 
 const VERSION_EEWH = {
-  id: 'eewh', label: '綠建築 EEWH-BC', family: 'gb', icon: '🌿',
+  id: 'eewh', label: '綠建築 EEWH-BC 2023', family: 'gb', icon: '🌿',
   hasTypes: false, maxMode: 'sum', maxScore: 0,
-  banner: '⚠ 等級門檻（20/37/45/53/64）與必要指標規則有兩份 2023 年資料互相印證；各指標配分上限為二手整理，標有「待核對」者請對照《綠建築評估手冊 基本型 2023年版》。各指標得分請以官方計算表算出後填入。',
+  banner: '資料來源：台灣建築中心「2023版-基本型(BC)修正函版」表D-1／D-2（得分上限、RS 公式、等級界線）。「至少通過 4 項指標且含日常節能、水資源」一條來自二手資料，官方作業要點僅在舊制說明中提及，請以評定機構審查為準。各指標得分也可直接填入官方計算表算出的 RS 值。',
   levels: [
     { name: '合格級',  min: 20, cls: 'level-pass',    tcls: 't-pass',    icon: '✅', color: '#3fb950' },
     { name: '🥉 銅級',   min: 37, cls: 'level-copper',  tcls: 't-copper',  icon: '🥉', color: '#b87333' },
@@ -1441,62 +1445,79 @@ const VERSION_EEWH = {
     { name: '🏆 黃金級', min: 53, cls: 'level-gold',    tcls: 't-gold',    icon: '🏆', color: '#fbbf24' },
     { name: '💎 鑽石級', min: 64, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
   ],
+  // 免評估生物多樣性指標時的 RS 範圍（表D-2）
+  levelsExempt: [
+    { name: '合格級',  min: 18, cls: 'level-pass',    tcls: 't-pass',    icon: '✅', color: '#3fb950' },
+    { name: '🥉 銅級',   min: 34, cls: 'level-copper',  tcls: 't-copper',  icon: '🥉', color: '#b87333' },
+    { name: '🥈 銀級',   min: 41, cls: 'level-silver',  tcls: 't-silver',  icon: '🥈', color: '#94a3b8' },
+    { name: '🏆 黃金級', min: 48, cls: 'level-gold',    tcls: 't-gold',    icon: '🏆', color: '#fbbf24' },
+    { name: '💎 鑽石級', min: 58, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
+  ],
+  levelsFor() { return scores.g1_x ? this.levelsExempt : this.levels; },
   // 取得標章的門檻條件：回傳 { ok, notes[] }
   gateCheck(ctx) {
     const passed = ctx.indicators.filter(i => i.passed);
     const notes = [];
     for (const i of ctx.indicators) if (i.required && !i.passed) notes.push(`必要指標「${i.label}」尚未通過`);
     if (passed.length < 4) notes.push(`通過指標 ${passed.length} / 至少 4 項`);
-    return { ok: notes.length === 0, notes, summary: `已通過 ${passed.length} / 9 項指標` };
+    return { ok: notes.length === 0, notes, summary: `已通過 ${passed.length} / 9 項指標` + (scores.g1_x ? '（免評估生物多樣性）' : '') };
   },
   indicators: [
-    _gInd('g1', '生物多樣性', '🦋', 3, '生態', false, [
-      { id: 'g1_1', label: '1.1 生物多樣性指標', items: [
-        _gGate('g1_1_p', '本指標已通過基準值'),
-        _gNum('g1_1_s', '生物多樣性 評估得分', EEWH_CAPS.g1.max, '依手冊評估表計算後填入'),
+    _gInd('g1', '生物多樣性', '🦋', 3, '生態', false, 9, [
+      { id: 'g1_1', label: '1.1 生物多樣性指標 BD（RS1 ≤ 9）', items: [
+        { id: 'g1_x', label: '本案免評估生物多樣性指標（改採另一組等級界線）', type: 'flag' },
+        _gGate('g1_1_p', '本指標已通過基準值（BD ≥ BDc）'),
+        _gF('g1_1_s', 'RS1 = 18.75 × [(BD−BDc)/BDc] + 1.5', EEWH_F.bd, 9, { dLabel: '設計值 BD', bLabel: '基準值 BDc', withBase: true }),
+      ]}], { exemptId: 'g1_x' }),
+    _gInd('g2', '綠化量', '🌳', 3, '生態', false, 9, [
+      { id: 'g2_1', label: '2.1 綠化量指標 TCO₂（RS2 ≤ 9）', items: [
+        _gGate('g2_1_p', '本指標已通過基準值（TCO₂ ≥ TCO₂c）'),
+        _gF('g2_1_s', 'RS2 = 6.81 × [(TCO₂−TCO₂c)/TCO₂c] + 1.5', EEWH_F.tco2, 9, { dLabel: '設計值 TCO₂', bLabel: '基準值 TCO₂c', withBase: true }),
       ]}]),
-    _gInd('g2', '綠化量', '🌳', 3, '生態', false, [
-      { id: 'g2_1', label: '2.1 綠化量指標', items: [
-        _gGate('g2_1_p', '本指標已通過基準值（綠化量達法定標準）'),
-        _gNum('g2_1_s', '綠化量 評估得分', EEWH_CAPS.g2.max, '依手冊評估表計算後填入'),
+    _gInd('g3', '基地保水', '💧', 3, '生態', false, 9, [
+      { id: 'g3_1', label: '3.1 基地保水指標 λ（RS3 ≤ 9）', items: [
+        _gGate('g3_1_p', '本指標已通過基準值（λ ≥ λc）'),
+        _gF('g3_1_s', 'RS3 = 4.00 × [(λ−λc)/λc] + 1.5', EEWH_F.lam, 9, { dLabel: '設計值 λ', bLabel: '基準值 λc', withBase: true }),
       ]}]),
-    _gInd('g3', '基地保水', '💧', 3, '生態', false, [
-      { id: 'g3_1', label: '3.1 基地保水指標', items: [
-        _gGate('g3_1_p', '本指標已通過基準值（基地保水達法定標準）'),
-        _gNum('g3_1_s', '基地保水 評估得分', EEWH_CAPS.g3.max, '依手冊評估表計算後填入'),
+    _gInd('g4', '日常節能', '⚡', 4, '節能', true, 32, [
+      { id: 'g4_1', label: '4.1 外殼 / 空調 / 照明（RS4 ≤ 32，三項皆須合格）', items: [
+        _gGate('g4_1_p1', '外殼節能 EEV 合格（EEV ≥ 0.20）'),
+        _gGate('g4_1_p2', '空調節能 EAC 合格（EAC ≤ 0.80）'),
+        _gGate('g4_1_p3', '照明節能 EL 合格（EL ≤ 0.80）'),
+        _gF('g4_1_s1', 'RS41 = 11.30 × (EEV−0.20)　上限 9', EEWH_F.eev, 9, { dLabel: '設計值 EEV' }),
+        _gF('g4_1_s2', 'RS42 = 53.30 × (0.80−EAC)　上限 16', EEWH_F.eac, 16, { dLabel: '設計值 EAC' }),
+        _gF('g4_1_s3', 'RS43 = 23.30 × (0.80−EL)　上限 7', EEWH_F.el, 7, { dLabel: '設計值 EL' }),
+      ]},
+      { id: 'g4_2', label: '4.2 或：以建築能效 SCOREEE 評估（取代 4.1 的得分）', items: [
+        _gF('g4_2_s', 'RS4 = 32.00 × [(SCOREEE−50)/40]　上限 32', EEWH_F.see, 32, { dLabel: '設計值 SCOREEE' }),
+      ]}], { customScore(get) {
+        const alt = get(this.subcats[1].items[0]);
+        return alt > 0 ? alt : this.subcats[0].items.reduce((t, it) => t + get(it), 0);
+      } }),
+    _gInd('g5', 'CO₂減量', '🌫', 5, '減廢', false, 8, [
+      { id: 'g5_1', label: '5.1 CO₂減量指標 CCO₂（RS5 ≤ 8）', items: [
+        _gGate('g5_1_p', '本指標已通過基準值（CCO₂ ≤ 0.82）'),
+        _gF('g5_1_s', 'RS5 = 19.40 × [(0.82−CCO₂)/0.82] + 1.5', EEWH_F.co2, 8, { dLabel: '設計值 CCO₂' }),
       ]}]),
-    _gInd('g4', '日常節能', '⚡', 4, '節能', true, [
-      { id: 'g4_1', label: '4.1 外殼 / 空調 / 照明（三項皆須通過）', items: [
-        _gGate('g4_1_p1', '外殼節能 (EEV) 已通過基準值'),
-        _gGate('g4_1_p2', '空調節能 (EAC) 已通過基準值'),
-        _gGate('g4_1_p3', '照明節能 (EL) 已通過基準值'),
-        _gNum('g4_1_s1', '外殼節能 評估得分', 9, '舊版資料：EEV 上限 9 分，待核對'),
-        _gNum('g4_1_s2', '空調節能 評估得分', 16, '舊版資料：EAC 上限 16 分，待核對'),
+    _gInd('g6', '廢棄物減量', '♻️', 6, '減廢', false, 8, [
+      { id: 'g6_1', label: '6.1 廢棄物減量指標 PI（RS6 ≤ 8）', items: [
+        _gGate('g6_1_p', '本指標已通過基準值（PI ≤ 3.30）'),
+        _gF('g6_1_s', 'RS6 = 13.13 × [(3.30−PI)/3.30] + 1.5', EEWH_F.pi, 8, { dLabel: '設計值 PI' }),
       ]}]),
-    _gInd('g5', 'CO₂減量', '🌫', 5, '減廢', false, [
-      { id: 'g5_1', label: '5.1 CO₂減量指標', items: [
-        _gGate('g5_1_p', '本指標已通過基準值'),
-        _gNum('g5_1_s', 'CO₂減量 評估得分', EEWH_CAPS.g5.max, '依手冊評估表計算後填入'),
+    _gInd('g7', '室內環境', '🏠', 7, '健康', false, 12, [
+      { id: 'g7_1', label: '7.1 室內環境指標 IE（RS7 ≤ 12）', items: [
+        _gGate('g7_1_p', '本指標已通過基準值（IE ≥ 60）'),
+        _gF('g7_1_s', 'RS7 = 18.67 × [(IE−60)/60] + 1.5', EEWH_F.ie, 12, { dLabel: '設計值 IE' }),
       ]}]),
-    _gInd('g6', '廢棄物減量', '♻️', 6, '減廢', false, [
-      { id: 'g6_1', label: '6.1 廢棄物減量指標', items: [
-        _gGate('g6_1_p', '本指標已通過基準值'),
-        _gNum('g6_1_s', '廢棄物減量 評估得分', EEWH_CAPS.g6.max, '依手冊評估表計算後填入'),
+    _gInd('g8', '水資源', '🚰', 1, '健康', true, 8, [
+      { id: 'g8_1', label: '8.1 水資源指標 WI（RS8 ≤ 8）', items: [
+        _gGate('g8_1_p', '本指標已通過基準值（WI ≥ 2.00）'),
+        _gF('g8_1_s', 'RS8 = 2.50 × [(WI−2.00)/2.00] + 1.5', EEWH_F.wi, 8, { dLabel: '設計值 WI' }),
       ]}]),
-    _gInd('g7', '室內環境', '🏠', 7, '健康', false, [
-      { id: 'g7_1', label: '7.1 音 / 光 / 通風 / 建材', items: [
-        _gGate('g7_1_p', '本指標已通過基準值'),
-        _gNum('g7_1_s', '室內環境 評估得分', EEWH_CAPS.g7.max, '依手冊評估表計算後填入'),
-      ]}]),
-    _gInd('g8', '水資源', '🚰', 1, '健康', true, [
-      { id: 'g8_1', label: '8.1 水資源指標', items: [
-        _gGate('g8_1_p', '本指標已通過基準值（省水器材等）'),
-        _gNum('g8_1_s', '水資源 評估得分', EEWH_CAPS.g8.max, '依手冊評估表計算後填入'),
-      ]}]),
-    _gInd('g9', '污水垃圾改善', '🗑', 8, '健康', false, [
-      { id: 'g9_1', label: '9.1 污水垃圾改善指標', items: [
-        _gGate('g9_1_p', '本指標已通過基準值'),
-        _gNum('g9_1_s', '污水垃圾改善 評估得分', EEWH_CAPS.g9.max, '依手冊評估表計算後填入'),
+    _gInd('g9', '污水垃圾改善', '🗑', 8, '健康', false, 5, [
+      { id: 'g9_1', label: '9.1 污水垃圾改善指標 GI（RS9 ≤ 5）', items: [
+        _gGate('g9_1_p', '本指標已通過基準值（GI ≥ 10）'),
+        _gF('g9_1_s', 'RS9 = 5.15 × [(GI−10)/10] + 1.5', EEWH_F.gi, 5, { dLabel: '設計值 GI' }),
       ]}]),
   ]
 };
@@ -1657,12 +1678,30 @@ function _countFooter(item, checked) {
   }
 }
 
+// 公式項目：優先採「直接填得分(o)」，否則依設計值(d)與基準值(b)代入官方公式；限 0~上限，取至小數二位
+function getFormulaScore(item) {
+  const v = scores[item.id] || {};
+  const num = x => (x === '' || x === undefined || x === null) ? NaN : Number(x);
+  let raw = NaN;
+  const o = num(v.o);
+  if (isFinite(o)) raw = o;
+  else {
+    const d = num(v.d), b = num(v.b);
+    const needB = item.inputs.some(i => i.k === 'b');
+    if (isFinite(d) && (!needB || (isFinite(b) && b !== 0))) raw = item.fn(d, b);
+  }
+  if (!isFinite(raw)) return 0;
+  return Math.round(Math.min(Math.max(raw, 0), item.max) * 100) / 100;
+}
+
 function getItemScore(item) {
   const val = scores[item.id] || 0;
   if (item.type === 'check') {
     return val ? item.pts : 0;
-  } else if (item.type === 'gate') {
-    return 0; // 通過判定，不計分
+  } else if (item.type === 'gate' || item.type === 'flag') {
+    return 0; // 通過判定／旗標，不計分
+  } else if (item.type === 'formula') {
+    return getFormulaScore(item);
   } else if (item.type === 'number') {
     return Math.min(Math.max(Number(val) || 0, 0), item.max);
   } else if (item.type === 'tier') {
@@ -1678,17 +1717,41 @@ function isItemNA(item) {
   return item.naTypes.includes(currentType);
 }
 
+function gateText(item, val) {
+  if (item.type === 'flag') return val ? '免評估' : '';
+  return val ? '✅ 通過' : '未通過';
+}
+
+function onFormula(itemId, key, raw) {
+  const item = _findItem(itemId);
+  if (!item) return;
+  const cur = (typeof scores[itemId] === 'object' && scores[itemId]) || (scores[itemId] = {});
+  cur[key] = raw;
+  const sc = getItemScore(item);
+  const ptsEl = document.getElementById('pts_' + itemId);
+  if (ptsEl) {
+    ptsEl.textContent = sc > 0 ? `+${sc}分` : '0分';
+    ptsEl.className = 'item-pts' + (sc > 0 ? ' active' : '');
+  }
+  updateScores();
+}
+
 function getTiersForItem(item) {
   if (item.tierByType && item.tierByType[currentType]) return item.tierByType[currentType];
   return item.tiers;
 }
 
 function calcIndicatorScore(ind) {
+  if (ind.exemptId && scores[ind.exemptId]) return 0; // 免評估指標
   let total = 0;
-  for (const sub of ind.subcats) {
-    for (const item of sub.items) {
-      if (!isItemNA(item)) {
-        total += getItemScore(item);
+  if (ind.customScore) {
+    total = ind.customScore(it => getItemScore(it));
+  } else {
+    for (const sub of ind.subcats) {
+      for (const item of sub.items) {
+        if (!isItemNA(item)) {
+          total += getItemScore(item);
+        }
       }
     }
   }
@@ -1698,6 +1761,7 @@ function calcIndicatorScore(ind) {
 }
 
 function isIndicatorPassed(ind) {
+  if (ind.exemptId && scores[ind.exemptId]) return false; // 免評估者不計入通過項數
   const gates = [];
   for (const sub of ind.subcats) for (const it of sub.items) if (it.type === 'gate') gates.push(it);
   return gates.length > 0 && gates.every(g => !!scores[g.id]);
@@ -1737,18 +1801,21 @@ function calcTotalScore() {
   return total;
 }
 
-function getLevel(score) {
+function getLevels() {
   const data = getVersionData();
+  return data.levelsFor ? data.levelsFor() : data.levels;
+}
+
+function getLevel(score) {
   let level = null;
-  for (const l of data.levels) {
+  for (const l of getLevels()) {
     if (score >= l.min) level = l;
   }
   return level;
 }
 
 function getNextLevel(score) {
-  const data = getVersionData();
-  for (const l of data.levels) {
+  for (const l of getLevels()) {
     if (score < l.min) return l;
   }
   return null;
@@ -1779,8 +1846,9 @@ function updateScores() {
   const miniBadge = document.getElementById('miniBadge');
   const nextLevelEl = document.getElementById('nextLevelText');
   const gateEl = document.getElementById('gateNote');
-  const first = data.levels[0];
-  const lastName = plainName(data.levels[data.levels.length - 1].name);
+  const levels = getLevels();
+  const first = levels[0];
+  const lastName = plainName(levels[levels.length - 1].name);
   if (!level) {
     const txt = `🔘 尚未達${plainName(first.name)}`;
     badge.className = 'level-badge level-none';
@@ -1820,7 +1888,7 @@ function updateScores() {
   // Threshold chips
   const row = document.getElementById('thresholdRow');
   row.innerHTML = '';
-  for (const l of data.levels) {
+  for (const l of levels) {
     const chip = document.createElement('div');
     chip.className = 'threshold-chip ' + l.tcls + (level && total >= l.min ? ' reached' : '');
     chip.textContent = `${l.name} ≥${l.min}分`;
@@ -2002,9 +2070,18 @@ function renderItem(item) {
     const pts = item.pts || 0;
     controlHtml = `<input type="checkbox" id="chk_${item.id}" ${val ? 'checked' : ''} ${isNA ? 'disabled' : ''} onchange="onCheck('${item.id}', this.checked, ${pts})">`;
     ptsText = `+${pts}分`;
-  } else if (item.type === 'gate') {
+  } else if (item.type === 'gate' || item.type === 'flag') {
     controlHtml = `<input type="checkbox" id="chk_${item.id}" ${val ? 'checked' : ''} onchange="onCheck('${item.id}', this.checked, 1)">`;
-    ptsText = val ? '✅ 通過' : '未通過';
+    ptsText = gateText(item, val);
+  } else if (item.type === 'formula') {
+    const fv = (typeof val === 'object' && val) || {};
+    const inp = (k, label, ph) => `<label class="num-hint" style="margin:0 6px 0 0">${label} ` +
+      `<input type="number" class="num-input" step="any" id="f_${item.id}_${k}" value="${fv[k] === undefined ? '' : fv[k]}" ` +
+      `placeholder="${ph}" oninput="onFormula('${item.id}','${k}',this.value)"></label>`;
+    controlHtml = '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+      item.inputs.map(i => inp(i.k, i.label, '')).join('') +
+      inp('o', '或直接填得分', '選填') + `<span class="num-hint">上限 ${item.max} 分</span></div>`;
+    ptsText = curScore > 0 ? `+${curScore}分` : `0分`;
   } else if (item.type === 'number') {
     controlHtml = `<input type="number" class="num-input" id="num_${item.id}" min="0" max="${item.max}" step="0.1" ` +
       `value="${val || ''}" placeholder="0" oninput="onNumber('${item.id}', this.value)">` +
@@ -2062,7 +2139,7 @@ function renderItem(item) {
   const labelHtml = `<div class="item-ref">§ ${refNum}</div><div class="item-label${isNA ? ' na' : ''}" style="${isNA ? 'color:var(--text3)' : ''}">${item.label}${isNA ? '<span class="na-chip">不適用</span>' : ''}${easyTag}</div>${noteBlock}`;
   const ptsHtml = `<div class="item-pts${curScore > 0 ? ' active' : ''}" id="pts_${item.id}">${ptsText}</div>`;
 
-  if (item.type === 'check' || item.type === 'gate') {
+  if (item.type === 'check' || item.type === 'gate' || item.type === 'flag') {
     el.classList.add('is-check');
     el.innerHTML = `
       ${controlHtml}
@@ -2090,13 +2167,13 @@ function refreshItem(item) {
   const curScore = getItemScore(item);
   const isNA = isItemNA(item);
 
-  if (item.type === 'check' || item.type === 'gate') {
+  if (item.type === 'check' || item.type === 'gate' || item.type === 'flag') {
     const chk = document.getElementById('chk_' + item.id);
     if (chk) chk.checked = !!val;
     const ptsEl = document.getElementById('pts_' + item.id);
     if (ptsEl) {
-      ptsEl.textContent = item.type === 'gate' ? (val ? '✅ 通過' : '未通過') : `+${item.pts}分`;
-      ptsEl.className = 'item-pts' + ((item.type === 'gate' ? !!val : curScore > 0) ? ' active' : '');
+      ptsEl.textContent = item.type === 'check' ? `+${item.pts}分` : gateText(item, val);
+      ptsEl.className = 'item-pts' + ((item.type === 'check' ? curScore > 0 : !!val) ? ' active' : '');
     }
   } else if (item.type === 'number') {
     const inp = document.getElementById('num_' + item.id);
@@ -2154,7 +2231,7 @@ function onCheck(itemId, checked, pts) {
   if (ptsEl) {
     ptsEl.className = 'item-pts' + (checked ? ' active' : '');
     const it = _findItem(itemId);
-    if (it && it.type === 'gate') ptsEl.textContent = checked ? '✅ 通過' : '未通過';
+    if (it && (it.type === 'gate' || it.type === 'flag')) ptsEl.textContent = gateText(it, checked);
   }
   updateScores();
 }
@@ -2451,6 +2528,8 @@ function selectAll(includeMaxTier) {
           scores[item.id] = item.pts;
         } else if (item.type === 'gate') {
           scores[item.id] = 1;
+        } else if (item.type === 'formula' && includeMaxTier) {
+          scores[item.id] = { o: item.max };
         } else if (item.type === 'number' && includeMaxTier) {
           scores[item.id] = item.max;
         } else if (item.type === 'tier' && includeMaxTier) {
