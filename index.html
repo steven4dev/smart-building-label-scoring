@@ -1437,7 +1437,7 @@ const _gF = (id, label, fn, max, o) => Object.assign({ id, label, type: 'formula
 const VERSION_EEWH = {
   id: 'eewh', label: '綠建築 EEWH-BC 2023', family: 'gb', icon: '🌿',
   hasTypes: false, maxMode: 'sum', maxScore: 0,
-  banner: '資料來源：台灣建築中心「2023版-基本型(BC)修正函版」表D-1／D-2（得分上限、RS 公式、等級界線）。「至少通過 4 項指標且含日常節能、水資源」一條來自二手資料，官方作業要點僅在舊制說明中提及，請以評定機構審查為準。各指標得分也可直接填入官方計算表算出的 RS 值。',
+  banner: '資料來源：內政部建築研究所《綠建築評估手冊—基本型(EEWH-BC)》2019 版第 1 章（取得標章條件、等級表）、台灣建築中心「2023版-基本型(BC)修正函版」評定書格式表 D-1／D-2（RS 公式、得分上限，114/7/1 起適用）。取得標章的必要指標只有「日常節能」「水資源」兩項，其餘七項指標無合格與否之認定。申請適用哪一版手冊依建築執照申請日或評定申請日而定；日常節能公式於修正函前後不同。2026 年版（六大指標）已發行但尚未列入官方適用版本表，本工具尚未收錄。正式送審請以官方計算表為準。',
   levels: [
     { name: '合格級',  min: 20, cls: 'level-pass',    tcls: 't-pass',    icon: '✅', color: '#3fb950' },
     { name: '🥉 銅級',   min: 37, cls: 'level-copper',  tcls: 't-copper',  icon: '🥉', color: '#b87333' },
@@ -1454,29 +1454,25 @@ const VERSION_EEWH = {
     { name: '💎 鑽石級', min: 58, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
   ],
   levelsFor() { return scores.g1_x ? this.levelsExempt : this.levels; },
-  // 取得標章的門檻條件：回傳 { ok, notes[] }
+  // 取得標章的門檻條件：僅「日常節能」「水資源」兩項必要指標須合格；其他指標無合格與否之認定
   gateCheck(ctx) {
-    const passed = ctx.indicators.filter(i => i.passed);
-    const notes = [];
-    for (const i of ctx.indicators) if (i.required && !i.passed) notes.push(`必要指標「${i.label}」尚未通過`);
-    if (passed.length < 4) notes.push(`通過指標 ${passed.length} / 至少 4 項`);
-    return { ok: notes.length === 0, notes, summary: `已通過 ${passed.length} / 9 項指標` + (scores.g1_x ? '（免評估生物多樣性）' : '') };
+    const req = ctx.indicators.filter(i => i.required);
+    const notes = req.filter(i => !i.passed).map(i => `必要指標「${i.label}」尚未合格`);
+    return { ok: notes.length === 0, notes,
+             summary: `必要指標 ${req.filter(i => i.passed).length} / ${req.length} 項合格` + (scores.g1_x ? '（免評估生物多樣性）' : '') };
   },
   indicators: [
     _gInd('g1', '生物多樣性', '🦋', 3, '生態', false, 9, [
       { id: 'g1_1', label: '1.1 生物多樣性指標 BD（RS1 ≤ 9）', items: [
-        { id: 'g1_x', label: '本案免評估生物多樣性指標（改採另一組等級界線）', type: 'flag' },
-        _gGate('g1_1_p', '本指標已通過基準值（BD ≥ BDc）'),
+        { id: 'g1_x', label: '基地未達 1 公頃，依規定免評估生物多樣性指標（改採另一組等級界線；其他八項無免評估規定）', type: 'flag' },
         _gF('g1_1_s', 'RS1 = 18.75 × [(BD−BDc)/BDc] + 1.5', EEWH_F.bd, 9, { dLabel: '設計值 BD', bLabel: '基準值 BDc', withBase: true }),
       ]}], { exemptId: 'g1_x' }),
     _gInd('g2', '綠化量', '🌳', 3, '生態', false, 9, [
       { id: 'g2_1', label: '2.1 綠化量指標 TCO₂（RS2 ≤ 9）', items: [
-        _gGate('g2_1_p', '本指標已通過基準值（TCO₂ ≥ TCO₂c）'),
         _gF('g2_1_s', 'RS2 = 6.81 × [(TCO₂−TCO₂c)/TCO₂c] + 1.5', EEWH_F.tco2, 9, { dLabel: '設計值 TCO₂', bLabel: '基準值 TCO₂c', withBase: true }),
       ]}]),
     _gInd('g3', '基地保水', '💧', 3, '生態', false, 9, [
       { id: 'g3_1', label: '3.1 基地保水指標 λ（RS3 ≤ 9）', items: [
-        _gGate('g3_1_p', '本指標已通過基準值（λ ≥ λc）'),
         _gF('g3_1_s', 'RS3 = 4.00 × [(λ−λc)/λc] + 1.5', EEWH_F.lam, 9, { dLabel: '設計值 λ', bLabel: '基準值 λc', withBase: true }),
       ]}]),
     _gInd('g4', '日常節能', '⚡', 4, '節能', true, 32, [
@@ -1496,27 +1492,23 @@ const VERSION_EEWH = {
       } }),
     _gInd('g5', 'CO₂減量', '🌫', 5, '減廢', false, 8, [
       { id: 'g5_1', label: '5.1 CO₂減量指標 CCO₂（RS5 ≤ 8）', items: [
-        _gGate('g5_1_p', '本指標已通過基準值（CCO₂ ≤ 0.82）'),
         _gF('g5_1_s', 'RS5 = 19.40 × [(0.82−CCO₂)/0.82] + 1.5', EEWH_F.co2, 8, { dLabel: '設計值 CCO₂' }),
       ]}]),
     _gInd('g6', '廢棄物減量', '♻️', 6, '減廢', false, 8, [
       { id: 'g6_1', label: '6.1 廢棄物減量指標 PI（RS6 ≤ 8）', items: [
-        _gGate('g6_1_p', '本指標已通過基準值（PI ≤ 3.30）'),
         _gF('g6_1_s', 'RS6 = 13.13 × [(3.30−PI)/3.30] + 1.5', EEWH_F.pi, 8, { dLabel: '設計值 PI' }),
       ]}]),
     _gInd('g7', '室內環境', '🏠', 7, '健康', false, 12, [
       { id: 'g7_1', label: '7.1 室內環境指標 IE（RS7 ≤ 12）', items: [
-        _gGate('g7_1_p', '本指標已通過基準值（IE ≥ 60）'),
         _gF('g7_1_s', 'RS7 = 18.67 × [(IE−60)/60] + 1.5', EEWH_F.ie, 12, { dLabel: '設計值 IE' }),
       ]}]),
     _gInd('g8', '水資源', '🚰', 1, '健康', true, 8, [
       { id: 'g8_1', label: '8.1 水資源指標 WI（RS8 ≤ 8）', items: [
-        _gGate('g8_1_p', '本指標已通過基準值（WI ≥ 2.00）'),
+        _gGate('g8_1_p', '水資源指標合格（RS8 ≥ 1.5，即 WI ≥ 2.00）'),
         _gF('g8_1_s', 'RS8 = 2.50 × [(WI−2.00)/2.00] + 1.5', EEWH_F.wi, 8, { dLabel: '設計值 WI' }),
       ]}]),
     _gInd('g9', '污水垃圾改善', '🗑', 8, '健康', false, 5, [
       { id: 'g9_1', label: '9.1 污水垃圾改善指標 GI（RS9 ≤ 5）', items: [
-        _gGate('g9_1_p', '本指標已通過基準值（GI ≥ 10）'),
         _gF('g9_1_s', 'RS9 = 5.15 × [(GI−10)/10] + 1.5', EEWH_F.gi, 5, { dLabel: '設計值 GI' }),
       ]}]),
   ]
@@ -1920,7 +1912,7 @@ function updateScores() {
       <div class="ind-bar-track"><div class="ind-bar-fill" style="width:${Math.round(pctInd*100)}%"></div></div>
       <span class="ind-bar-score">${indScore}/${indMax}</span>
     `;
-    if (data.gateCheck) row.querySelector('.ind-bar-label').textContent += isIndicatorPassed(ind) ? ' ✓' : '';
+    if (data.gateCheck && ind.required) row.querySelector('.ind-bar-label').textContent += isIndicatorPassed(ind) ? ' ✓' : '';
     barsPanel.appendChild(row);
   }
 
@@ -1930,7 +1922,7 @@ function updateScores() {
     if (badge) {
       const s = calcIndicatorScore(ind);
       const m = ind.maxByType[currentType] || 0;
-      badge.textContent = `${s} / ${m}分` + (data.gateCheck ? (isIndicatorPassed(ind) ? ' · 已通過' : ' · 未通過') : '');
+      badge.textContent = `${s} / ${m}分` + (data.gateCheck && ind.required ? (isIndicatorPassed(ind) ? ' · 合格' : ' · 未合格') : '');
       badge.style.color = s > 0 ? 'var(--green)' : 'var(--text2)';
     }
     // Update subcat scores
