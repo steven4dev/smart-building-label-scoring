@@ -632,6 +632,27 @@
     color:var(--text2); font-size:12px; cursor:pointer; transition:all .15s; }
   .label-chip.on { border-color:var(--accent); color:var(--accent); background:rgba(88,166,255,.12); }
   .label-chip.gb.on { border-color:var(--green); color:var(--green); background:rgba(63,185,80,.12); }
+  /* 弱電聚焦：三層標示（無關＝灰底、部分弱電＝淡色邊框、弱電可貢獻＝亮色提示） */
+  .indicator-card.tier-none { background: var(--bg3); border-style: dashed; }
+  .indicator-card.tier-none .indicator-header .ind-title { color: var(--text2); }
+  .indicator-card.tier-none .indicator-header .ind-icon { filter: grayscale(1); opacity: .8; }
+  .indicator-card.tier-none .ind-sub { color: var(--text3); }
+  .indicator-card.tier-mixed { border: 1.5px solid #0e7490; box-shadow: 0 0 0 3px rgba(34,211,238,.14); }
+  [data-theme="dark"] .indicator-card.tier-mixed { border-color: #22d3ee; }
+  .elv-tag { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:10px; font-size:11px;
+    font-weight:700; background:#0e7490; color:#fff; vertical-align:middle; }
+  .elv-note { margin:10px 16px 6px; padding:10px 14px; border-left:4px solid #06b6d4; border-radius:6px;
+    background:rgba(34,211,238,.13); font-size:12.5px; line-height:1.7; color:var(--text); }
+  .elv-note-title { font-weight:700; color:#0e7490; margin-bottom:2px; }
+  [data-theme="dark"] .elv-note-title { color:#67e8f9; }
+  .elv-note ul { margin:2px 0 4px 18px; padding:0; }
+  .elv-note-co, .elv-note-ex, .elv-src { font-size:11.5px; color:var(--text2); }
+  .elv-note-co { padding-left:8px; border-left:2px dashed var(--border); margin:4px 0; }
+  .elv-btn.on { border-color:#06b6d4; color:#0e7490; background:rgba(34,211,238,.14); }
+  [data-theme="dark"] .elv-btn.on { color:#67e8f9; }
+  .threshold-chip.clickable { cursor:pointer; }
+  .threshold-chip.target { outline:2px solid currentColor; outline-offset:2px; opacity:1; }
+  .gate-note.pend { color:var(--text2); }
   .gate-note { margin-top:6px; font-size:12px; color:var(--orange); line-height:1.5; }
   .gate-note.ok { color:var(--green); }
   .verify-banner { margin:0 0 10px; padding:8px 12px; border:1px solid rgba(210,153,34,.5); border-radius:8px;
@@ -1441,9 +1462,13 @@ const VERSION_EEWH2023 = {
   // 取得標章的門檻條件：僅「日常節能」「水資源」兩項必要指標須合格；其他指標無合格與否之認定
   gateCheck(ctx) {
     const req = ctx.indicators.filter(i => i.required);
-    const notes = req.filter(i => !i.passed).map(i => `必要指標「${i.label}」尚未合格`);
-    return { ok: notes.length === 0, notes,
-             summary: `必要指標 ${req.filter(i => i.passed).length} / ${req.length} 項合格` + (scores.g1_x ? '（免評估生物多樣性）' : '') };
+    const failed = req.filter(i => !i.passed && !i.pending);   // 已填寫但未合格
+    const pend = req.filter(i => !i.passed && i.pending);      // 尚未提供資料
+    return { ok: !failed.length && !pend.length, possible: !failed.length,
+             notes: failed.map(i => `必要指標「${i.label}」尚未合格`),
+             pendingNotes: pend.map(i => `必要指標「${i.label}」待提供`),
+             summary: `必要指標 ${req.filter(i => i.passed).length} / ${req.length} 項合格` +
+                      (pend.length ? `（${pend.length} 項待提供）` : '') + (scores.g1_x ? '（免評估生物多樣性）' : '') };
   },
   indicators: [
     _gInd('g1', '生物多樣性', '🦋', 3, '生態', false, 9, [
@@ -1565,6 +1590,43 @@ const VERSION_EEWH2026 = {
   ]
 };
 VERSION_EEWH2026.easy = {};
+
+// ============================================================
+// 弱電聚焦：各指標與弱電系統的關聯程度、建議提供專業、弱電可貢獻項目
+//   tier  none  = 與弱電無關（建築／景觀專業）→ 灰底、預設收合
+//         mixed = 部分弱電（分數主要由機電／建築決定，弱電有貢獻）→ 淡色邊框、預設展開
+// 係數來源：內政部建築研究所《建築能效評估手冊（BERS）2024年版》
+//   表10 照明能源管理優惠係數 βi、空調節能技術 α4／α8（BEMS C/B/A 級）；
+//   智慧水表：2019 版 BC 表2-8.1（g'=0.1）、2026 版 BC 表2-6.1（g'=0.5）
+// ============================================================
+const ELV_NOTE_ENERGY = (src) => `<div class="elv-note-title">🔌 弱電可貢獻</div><ul>
+  <li><b>BEMS 建築能源管理系統</b>（空調節能技術 α8）：C 級 0.03／B 級 0.06／A 級 0.10；只控制熱源系統時僅計 60%；B、A 級須提出 Cx 報告確認功能。前提：空調熱源設備每台電力計測、運轉資料紀錄與存檔。</li>
+  <li><b>照明控制系統</b>（照明能源管理係數 βi，越小越節能）：模式＋時程設定 0.85；再加合理照度（調光）控制 0.80；再整合至建築能源管理平台並可遠端控制 0.75。</li></ul>
+  <div class="elv-note-co">協作（視專案分工）：CO₂ 濃度控制外氣 α4 0.04、全熱交換器外氣旁通自動控制、停車場 CO 偵測連動變頻風機 0.7。感測與控制屬弱電，設備本體屬機電。</div>
+  <div class="elv-note-ex">不屬弱電：外殼、主機／泵／風機等設備效率、電梯。</div>
+  <div class="elv-src">來源：${src}</div>`;
+const ELV_NOTE_WATER_2023 = `<div class="elv-note-title">🔌 弱電可貢獻</div><ul>
+  <li><b>智慧水表</b>（WI 得分 g 項）：2019 年版為 +0.1；2023 年版數值<span class="warn-chip">待核對</span>。需裝置智慧水表並說明用水監控方式。</li></ul>
+  <div class="elv-note-ex">不屬弱電：省水器材、雨中水設施、空調節水等。</div>`;
+const ELV_NOTE_WATER_2026 = `<div class="elv-note-title">🔌 弱電可貢獻</div><ul>
+  <li><b>智慧水表</b>（WI 得分 g 項）：+0.5，約使 RS6 增加 0.63 分（= 2.5 × 0.5 ÷ 2.0）。需裝置智慧水表並說明用水監控方式。</li></ul>
+  <div class="elv-note-ex">不屬弱電：省水器材、雨中水設施、空調節水、污水設施等。</div>`;
+const ELV_OWNER = { none: '建築／景觀專業', mixed: '機電／建築專業' };
+const ELV_TIERS = {
+  g1: 'none', g2: 'none', g3: 'none', g5: 'none', g6: 'none', g7: 'none', g9: 'none', g4: 'mixed', g8: 'mixed',
+  h1: 'none', h2: 'none', h4: 'none', h5: 'none', h3: 'mixed', h6: 'mixed',
+};
+const ELV_NOTES = {
+  g4: ELV_NOTE_ENERGY('BERS 2024 手冊（2023 修正函版沿用）'), g8: ELV_NOTE_WATER_2023,
+  h3: ELV_NOTE_ENERGY('BERS 2024 手冊（2026 年版建築能效 SCOREEE 的計算依據）'), h6: ELV_NOTE_WATER_2026,
+};
+for (const v of [VERSION_EEWH2023, VERSION_EEWH2026]) {
+  for (const ind of v.indicators) {
+    ind.tier = ELV_TIERS[ind.id];
+    ind.owner = ELV_OWNER[ind.tier];
+    if (ELV_NOTES[ind.id]) ind.elvNote = ELV_NOTES[ind.id];
+  }
+}
 
 // ============================================================
 // AI建議取分項目（true=check項目勾選、數字=tier建議取分值）
@@ -1822,6 +1884,24 @@ function isIndicatorPassed(ind) {
   return gates.length > 0 && gates.every(g => !!scores[g.id]);
 }
 
+// 該指標是否已有人提供資料（填入設計值／得分，或勾選合格）；僅用於分組標示「待提供」
+function isIndicatorProvided(ind) {
+  if (ind.exemptId && scores[ind.exemptId]) return true;
+  for (const sub of ind.subcats) for (const it of sub.items) {
+    if (it.type === 'gate' && scores[it.id]) return true;
+    if (it.type === 'formula') {
+      const v = scores[it.id];
+      if (v && typeof v === 'object') {
+        const keys = it.inputs.filter(i => !i.options).map(i => i.k).concat('o');
+        if (keys.some(k => v[k] !== undefined && v[k] !== '')) return true;
+      }
+    }
+  }
+  return false;
+}
+const isTiered = data => data.indicators.some(i => i.tier);
+const isIndicatorPending = ind => isTiered(getVersionData()) && !isIndicatorProvided(ind);
+
 // 回傳目前制度的完整評估結果（含必要指標門檻）
 function evaluateCurrent() {
   const data = getVersionData();
@@ -1832,10 +1912,21 @@ function evaluateCurrent() {
   let gate = null;
   if (data.gateCheck) {
     gate = data.gateCheck({ total, indicators: data.indicators.map(ind =>
-      ({ id: ind.id, label: ind.label, required: !!ind.required, passed: isIndicatorPassed(ind) })) });
+      ({ id: ind.id, label: ind.label, required: !!ind.required, passed: isIndicatorPassed(ind),
+         pending: isIndicatorPending(ind) })) });
   }
   const level = (gate && !gate.ok) ? null : getLevel(total);
-  return { total, max, gate, level, data };
+  // 尚未提供資料的指標不當成 0 分，改以「分數區間」呈現
+  let pending = null;
+  const list = isTiered(data) ? data.indicators.filter(i => !isIndicatorProvided(i)) : [];
+  if (list.length) {
+    const pmax = list.reduce((t, i) => t + (i.maxByType[currentType] || 0), 0);
+    const upperTotal = Math.min(Math.round((total + pmax) * 10) / 10, max);
+    pending = { list, max: pmax, upperTotal,
+                lower: (gate && !gate.ok) ? null : getLevel(total),
+                upper: (gate && !gate.possible) ? null : getLevel(upperTotal) };
+  }
+  return { total, max, gate, level, pending, data };
 }
 
 function calcTotalScore() {
@@ -1872,6 +1963,7 @@ const plainName = n => n.replace(/^[^一-龥A-Za-z]+/, '');
 function updateScores() {
   const ev = evaluateCurrent();
   const { total, max: maxScore, gate, level, data } = ev;
+  const pend = ev.pending;
 
   // Update circle
   document.getElementById('totalScore').textContent = total;
@@ -1927,6 +2019,37 @@ function updateScores() {
     gateEl.style.display = 'none';
   }
 
+  // 有「待提供」指標時：不顯示單一等級，改顯示區間與倒推需求
+  const st = stateOf(currentScheme);
+  const lvls = getLevels();
+  if (st.target === undefined || st.target >= lvls.length) {
+    const g = lvls.findIndex(l => l.cls.includes('gold'));
+    st.target = g >= 0 ? g : lvls.length - 1;
+  }
+  if (pend) {
+    badge.className = 'level-badge level-none';
+    miniBadge.className = 'level-badge level-none';
+    badge.textContent = miniBadge.textContent = '⏳ 待他專業提供';
+    arc.style.stroke = '#8b949e';
+    const tgt = lvls[st.target];
+    const lowName = gate && !gate.ok ? '必要指標待確認' : (pend.lower ? pend.lower.name : '未達標');
+    const upName = pend.upper ? pend.upper.name : '無法達標（必要指標未合格）';
+    const need = Math.max(0, Math.round((tgt.min - total) * 10) / 10);
+    let needTxt;
+    if (need <= 0) needTxt = `✅ 已確認的 ${total} 分已達 ${tgt.name}`;
+    else if (need > pend.max) needTxt = `⛔ 待提供項目即使拿滿（${pend.max} 分）也無法達 ${tgt.name}（還差 ${need} 分）`;
+    else needTxt = `要達 ${tgt.name}（≥${tgt.min} 分），待提供項目合計至少需 <span>${need}</span> 分（約占其上限 ${pend.max} 分的 ${Math.round(need / pend.max * 100)}%）`;
+    nextLevelEl.innerHTML = `已確認 <span>${total}</span> 分 · 待提供 ${pend.list.length} 項（最高共 ${pend.max} 分）` +
+      `<br>可達等級：<span>${lowName}</span> ～ <span>${upName}</span><br>${needTxt}` +
+      `<span style="display:block;font-size:11px;opacity:.75">點下方等級標籤可切換目標等級</span>`;
+    if (gate) {
+      const all = gate.notes.concat(gate.pendingNotes || []);
+      gateEl.style.display = 'block';
+      gateEl.className = 'gate-note' + (gate.notes.length ? '' : (all.length ? ' pend' : ' ok'));
+      gateEl.innerHTML = (gate.notes.length ? '⛔ ' : (all.length ? '⏳ ' : '✅ ')) + (all.length ? all.join('；') + '<br>' : '') + gate.summary;
+    }
+  }
+
   // 2016 合格 prerequisite note
   const passNote = document.getElementById('passNote2016');
   if (passNote) passNote.style.display = data.passChip ? 'block' : 'none';
@@ -1938,6 +2061,13 @@ function updateScores() {
     const chip = document.createElement('div');
     chip.className = 'threshold-chip ' + l.tcls + (level && total >= l.min ? ' reached' : '');
     chip.textContent = `${l.name} ≥${l.min}分`;
+    if (pend) { // 待提供時可點選目標等級
+      const idx = levels.indexOf(l);
+      chip.classList.add('clickable');
+      if (idx === st.target) chip.classList.add('target');
+      chip.title = '設為目標等級';
+      chip.onclick = () => { st.target = idx; updateScores(); };
+    }
     row.appendChild(chip);
   }
   // 2016: append 合格 chip (not score-based)
@@ -1962,7 +2092,7 @@ function updateScores() {
     row.innerHTML = `
       <span class="ind-bar-label ci${ind.color}">${ind.icon} ${ind.label}</span>
       <div class="ind-bar-track"><div class="ind-bar-fill" style="width:${Math.round(pctInd*100)}%"></div></div>
-      <span class="ind-bar-score">${indScore}/${indMax}</span>
+      <span class="ind-bar-score">${isIndicatorPending(ind) ? '—' : indScore}/${indMax}</span>
     `;
     if (data.gateCheck && ind.required) row.querySelector('.ind-bar-label').textContent += isIndicatorPassed(ind) ? ' ✓' : '';
     barsPanel.appendChild(row);
@@ -1974,8 +2104,13 @@ function updateScores() {
     if (badge) {
       const s = calcIndicatorScore(ind);
       const m = ind.maxByType[currentType] || 0;
-      badge.textContent = `${s} / ${m}分` + (data.gateCheck && ind.required ? (isIndicatorPassed(ind) ? ' · 合格' : ' · 未合格') : '');
-      badge.style.color = s > 0 ? 'var(--green)' : 'var(--text2)';
+      if (isIndicatorPending(ind)) {
+        badge.textContent = '⏳ 待提供';
+        badge.style.color = 'var(--text3)';
+      } else {
+        badge.textContent = `${s} / ${m}分` + (data.gateCheck && ind.required ? (isIndicatorPassed(ind) ? ' · 合格' : ' · 未合格') : '');
+        badge.style.color = s > 0 ? 'var(--green)' : 'var(--text2)';
+      }
     }
     // Update subcat scores
     for (const sub of ind.subcats) {
@@ -2003,11 +2138,14 @@ function renderContent(animClass) {
     container.classList.add(animClass);
   }
 
+  const tiered = isTiered(data);
+  const focus = tiered && elvFocus;
   // Toolbar
   const toolbar = document.createElement('div');
   toolbar.className = 'toolbar';
   toolbar.innerHTML = `
     <button class="reset-btn" id="toggleExpandBtn" onclick="toggleExpand()">▶ 展開全指標</button>
+    ${tiered ? `<button class="reset-btn elv-btn${focus ? ' on' : ''}" onclick="toggleElvFocus()" title="灰底＝非弱電；亮色＝弱電可貢獻">🔌 弱電聚焦：${focus ? '開' : '關'}</button>` : ''}
     <span style="flex:1"></span>
     <button class="select-easy-btn" onclick="selectEasy()">💡 AI建議取分</button>
     <button class="select-all-btn" onclick="selectAll(false)">☑ 全勾選（不含加分）</button>
@@ -2034,7 +2172,7 @@ function renderContent(animClass) {
 
   for (const ind of data.indicators) {
     const card = document.createElement('div');
-    card.className = 'indicator-card';
+    card.className = 'indicator-card' + (focus && ind.tier ? ' tier-' + ind.tier : '');
     card.id = 'card_' + ind.id;
 
     // Header
@@ -2043,7 +2181,7 @@ function renderContent(animClass) {
     header.innerHTML = `
       <div class="ind-icon c${ind.color}">${ind.icon}</div>
       <div style="flex:1">
-        <div class="ind-title ci${ind.color}">${ind.label}</div>
+        <div class="ind-title ci${ind.color}">${ind.label}${focus && ind.tier === 'mixed' ? '<span class="elv-tag">🔌 部分弱電</span>' : ''}</div>
         <div class="ind-sub">${getIndicatorSub(ind)}</div>
       </div>
       <div class="ind-score-badge" id="badge_${ind.id}">0 / ${ind.maxByType[currentType]}分</div>
@@ -2056,6 +2194,12 @@ function renderContent(animClass) {
     const body = document.createElement('div');
     body.className = 'indicator-body';
     body.id = 'body_' + ind.id;
+    if (focus && ind.elvNote) {
+      const note = document.createElement('div');
+      note.className = 'elv-note';
+      note.innerHTML = ind.elvNote;
+      body.appendChild(note);
+    }
 
     for (const sub of ind.subcats) {
       const subEl = document.createElement('div');
@@ -2094,7 +2238,8 @@ function getIndicatorSub(ind) {
   const data = getVersionData();
   let count = 0;
   for (const sub of ind.subcats) count += sub.items.length;
-  const extra = (ind.required ? ' · <b>必要指標</b>' : '') + (ind.verified === false ? '<span class="warn-chip">配分待核對</span>' : '');
+  const extra = (ind.required ? ' · <b>必要指標</b>' : '') + (ind.verified === false ? '<span class="warn-chip">配分待核對</span>' : '')
+    + (elvFocus && ind.tier ? ` · 建議由${ind.owner}提供` : '');
   return `${count} 個評估項目 · 最高 ${ind.maxByType[currentType]} 分${extra}`;
 }
 
@@ -2383,6 +2528,23 @@ function onTierSelect(itemId, tierValue) {
 
 let allExpanded = false;
 
+// 弱電聚焦（灰底／亮色標示）開關；偏好記在瀏覽器，讀寫失敗時維持預設（開）
+let elvFocus = true;
+try { elvFocus = localStorage.getItem('sb-elv') !== '0'; } catch (e) {}
+function toggleElvFocus() {
+  elvFocus = !elvFocus;
+  try { localStorage.setItem('sb-elv', elvFocus ? '1' : '0'); } catch (e) {}
+  resetOpenState();
+  renderContent();
+}
+
+// 切換標章／版本時的預設展開：弱電相關（部分弱電）展開、無關者收合
+function resetOpenState() {
+  openIndIds.clear();
+  const data = getVersionData();
+  if (elvFocus) for (const ind of data.indicators) if (ind.tier && ind.tier !== 'none') openIndIds.add(ind.id);
+}
+
 function toggleExpand() {
   allExpanded = !allExpanded;
   document.querySelectorAll('.indicator-body').forEach(b => {
@@ -2456,8 +2618,8 @@ function switchVersion(ver) {
   const anim = list.indexOf(ver) > list.indexOf(currentVersions[fam]) ? 'anim-right' : 'anim-left';
   currentVersions[fam] = ver;
   lastSelectAll = null;
-  openIndIds.clear();
   setScheme(familyScheme(fam));
+  resetOpenState();
   refreshChrome();
   renderContent(anim);
 }
@@ -2494,7 +2656,7 @@ function setLabel(fam) {
   if (activeFamily() === fam) return;
   setScheme(familyScheme(fam));
   lastSelectAll = null;
-  openIndIds.clear();
+  resetOpenState();
   refreshChrome();
   renderContent(fam === 'gb' ? 'anim-right' : 'anim-left');
 }
