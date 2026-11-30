@@ -204,7 +204,7 @@
   .score-panel-body {
     overflow: hidden;
     transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
-    max-height: 300px;
+    max-height: 1000px;
     opacity: 1;
   }
   .score-panel.collapsed .score-panel-body {
@@ -278,9 +278,11 @@
   .next-level span { color: var(--accent); font-weight: 600; }
 
   /* Progress bars per indicator */
-  .ind-bars { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+  /* 取分條：桌面兩欄排列，避免九項指標把固定的取分儀表撐太高 */
+  .ind-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; min-width: 460px; }
+  @media (max-width: 900px) { .ind-bars { display: none; } }
   .ind-bar-row { display: flex; align-items: center; gap: 6px; }
-  .ind-bar-label { font-size: 10px; color: var(--text3); width: 65px; text-align: right; flex-shrink: 0; }
+  .ind-bar-label { font-size: 10px; color: var(--text3); width: 96px; text-align: right; flex-shrink: 0; white-space: nowrap; }
   .ind-bar-track {
     flex: 1;
     height: 5px;
@@ -664,9 +666,21 @@
   .num-hint { margin-left:8px; font-size:11px; color:var(--text2); }
 
   @media (max-width: 600px) {
-    .score-panel-inner { grid-template-columns: 1fr; }
+    /* 標題列不再固定，讓出畫面給內容；取分儀表與工具列仍固定 */
+    .header { position: static; }
+    .header-inner { padding: 12px 14px; }
+    .score-panel-inner { grid-template-columns: auto 1fr; gap: 10px 12px; padding: 10px 14px; }
     .ind-bars { display: none; }
-    .score-circle { margin: 0 auto; }
+    .score-circle { width: 76px; height: 76px; margin: 0; }
+    .score-circle svg { width: 76px; height: 76px; }
+    .score-num { font-size: 20px; }
+    .score-max { font-size: 10px; }
+    .threshold-row { gap: 6px; padding-top: 2px; }
+    .threshold-chip { padding: 2px 8px; font-size: 10px; }
+    .score-mini { padding: 4px 14px; }
+    .toolbar { padding: 6px 14px; margin: -16px -16px 12px; gap: 6px; justify-content: flex-start; }
+    .toolbar button { padding: 4px 8px; font-size: 11px; }
+    .content { padding-left: 16px; padding-right: 16px; }
   }
 </style>
 </head>
@@ -2160,13 +2174,13 @@ function renderContent(animClass) {
   if (!data.easy || Object.keys(data.easy).length === 0) {
     const eb = toolbar.querySelector('.select-easy-btn'); if (eb) eb.remove();
   }
+  container.appendChild(toolbar);
   if (data.banner) {
     const bn = document.createElement('div');
     bn.className = 'verify-banner';
     bn.textContent = data.banner;
     container.appendChild(bn);
   }
-  container.appendChild(toolbar);
   // Ensure toolbar top is correct after re-render
   requestAnimationFrame(updateToolbarTop);
 
@@ -2777,16 +2791,20 @@ requestAnimationFrame(() => {
 
 // Set --header-height so score-panel sticks right below the header
 function updateHeaderHeight() {
-  const h = document.querySelector('.header');
-  if (h) document.documentElement.style.setProperty('--header-height', h.offsetHeight + 'px');
+  document.documentElement.style.setProperty('--header-height', stickyHeaderHeight() + 'px');
   updateToolbarTop();
+}
+
+// 標題列固定時才計入高度（手機版標題列不固定）
+function stickyHeaderHeight() {
+  const h = document.querySelector('.header');
+  return h && getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0;
 }
 
 // Set --toolbar-top so toolbar sticks right below the score panel
 function updateToolbarTop() {
-  const h = document.querySelector('.header');
   const p = document.getElementById('scorePanel');
-  const top = (h ? h.offsetHeight : 0) + (p ? p.offsetHeight : 0);
+  const top = stickyHeaderHeight() + (p ? p.offsetHeight : 0);
   document.documentElement.style.setProperty('--toolbar-top', top + 'px');
 }
 
