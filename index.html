@@ -621,6 +621,33 @@
     color: var(--green);
   }
 
+  /* Label (標章) selector */
+  .label-bar { display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .label-bar .type-label { font-size:12px; color:var(--text2); }
+  .label-chip { padding:4px 12px; border-radius:16px; border:1px solid var(--border); background:var(--bg3);
+    color:var(--text2); font-size:12px; cursor:pointer; transition:all .15s; }
+  .label-chip.on { border-color:var(--accent); color:var(--accent); background:rgba(88,166,255,.12); }
+  .label-chip.gb.on { border-color:var(--green); color:var(--green); background:rgba(63,185,80,.12); }
+  .view-tabs { display:none; gap:4px; margin-left:auto; }
+  .view-tabs.visible { display:flex; }
+  .view-tab { padding:4px 12px; border-radius:6px; border:1px solid var(--border); background:transparent;
+    color:var(--text2); font-size:12px; cursor:pointer; }
+  .view-tab.active { background:var(--accent2); border-color:var(--accent2); color:#fff; }
+  .view-tab.gb.active { background:#238636; border-color:#238636; }
+  .gate-note { margin-top:6px; font-size:12px; color:var(--orange); line-height:1.5; }
+  .gate-note.ok { color:var(--green); }
+  .combo-summary { margin-top:8px; font-size:12px; color:var(--text2); display:flex; gap:8px; flex-wrap:wrap; }
+  .combo-item { padding:2px 8px; border:1px solid var(--border); border-radius:6px; }
+  .combo-item.active { border-color:var(--accent); color:var(--text); }
+  .verify-banner { margin:0 0 10px; padding:8px 12px; border:1px solid rgba(210,153,34,.5); border-radius:8px;
+    background:rgba(210,153,34,.1); color:var(--yellow); font-size:12px; line-height:1.6; }
+  .warn-chip { display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; font-size:10px;
+    color:var(--yellow); border:1px solid rgba(210,153,34,.5); }
+  .num-input { width:90px; padding:4px 8px; border-radius:6px; border:1px solid var(--border);
+    background:var(--bg3); color:var(--text); font-size:14px; }
+  .num-hint { margin-left:8px; font-size:11px; color:var(--text2); }
+  .score-mini .mini-other { font-size:12px; color:var(--text2); margin-left:8px; white-space:nowrap; }
+
   @media (max-width: 600px) {
     .score-panel-inner { grid-template-columns: 1fr; }
     .ind-bars { display: none; }
@@ -633,7 +660,7 @@
 <div class="header">
 <div class="header-inner">
   <div class="header-top">
-    <h1>🏢 智慧建築評估 <span>計分工具</span></h1>
+    <h1 id="mainTitle">🏢 智慧建築評估 <span>計分工具</span></h1>
     <div style="display:flex;align-items:center;gap:8px">
       <div class="version-toggle" id="versionToggle">
         <span class="toggle-pill" id="versionPill"></span>
@@ -641,6 +668,15 @@
         <button class="version-btn active" onclick="switchVersion('2024')">2024版</button>
       </div>
       <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="切換亮/暗主題">🌙</button>
+    </div>
+  </div>
+  <div class="label-bar" id="labelBar">
+    <span class="type-label">評估標章：</span>
+    <button class="label-chip on" id="chipSb" onclick="toggleLabel('sb')">🏢 智慧建築</button>
+    <button class="label-chip gb" id="chipGb" onclick="toggleLabel('gb')">🌿 綠建築 EEWH</button>
+    <div class="view-tabs" id="viewTabs">
+      <button class="view-tab active" id="tabSb" onclick="setView('sb')">🏢 編輯智慧建築</button>
+      <button class="view-tab gb" id="tabGb" onclick="setView('gb')">🌿 編輯綠建築</button>
     </div>
   </div>
   <div class="type-bar" id="typeBar">
@@ -679,6 +715,8 @@
         <div id="passNote2016" style="display:none; margin-top:6px; font-size:11px; color:var(--green); opacity:0.8;">
           ✅ 合格級 = 符合所有基本規定（不計鼓勵分數，需另行審查）
         </div>
+        <div class="gate-note" id="gateNote" style="display:none"></div>
+        <div class="combo-summary" id="comboSummary" style="display:none"></div>
       </div>
 
       <div class="ind-bars" id="indBarsPanel"></div>
@@ -690,6 +728,7 @@
     <span class="score-mini-num" id="miniScore">0</span>
     <span class="score-mini-slash" id="miniMax">/ 200分</span>
     <div class="level-badge level-none" id="miniBadge">🔘 尚未達標</div>
+    <span class="mini-other" id="miniOther"></span>
     <div style="flex:1"></div>
     <button class="panel-toggle-btn" id="panelToggleBtn" onclick="togglePanel()">▲ 收折取分儀表</button>
   </div>
@@ -703,12 +742,14 @@
 // ============================================================
 
 const VERSION_2016 = {
+  id: 'sb2016', label: '智慧建築 2016', family: 'sb', icon: '🏢',
+  hasTypes: true, maxMode: 'sum', passChip: true,
   maxScore: 200,
   levels: [
-    { name: '🥉 銅級', min: 50, cls: 'level-copper', tcls: 't-copper', icon: '🥉' },
-    { name: '🥈 銀級', min: 90, cls: 'level-silver', tcls: 't-silver', icon: '🥈' },
-    { name: '🏆 黃金級', min: 120, cls: 'level-gold', tcls: 't-gold', icon: '🏆' },
-    { name: '💎 鑽石級', min: 140, cls: 'level-diamond', tcls: 't-diamond', icon: '💎' },
+    { name: '🥉 銅級', min: 50, cls: 'level-copper', tcls: 't-copper', icon: '🥉', color: '#b87333' },
+    { name: '🥈 銀級', min: 90, cls: 'level-silver', tcls: 't-silver', icon: '🥈', color: '#94a3b8' },
+    { name: '🏆 黃金級', min: 120, cls: 'level-gold', tcls: 't-gold', icon: '🏆', color: '#fbbf24' },
+    { name: '💎 鑽石級', min: 140, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
   ],
   // types: office (辦公服務類), residential (住宿類), commercial (商業類)
   indicators: [
@@ -1081,13 +1122,15 @@ const VERSION_2016 = {
 };
 
 const VERSION_2024 = {
+  id: 'sb2024', label: '智慧建築 2024', family: 'sb', icon: '🏢',
+  hasTypes: false, maxMode: 'fixed',
   maxScore: 240,
   levels: [
-    { name: '合格級', min: 60, cls: 'level-pass', tcls: 't-pass', icon: '✅' },
-    { name: '🥉 銅級', min: 70, cls: 'level-copper', tcls: 't-copper', icon: '🥉' },
-    { name: '🥈 銀級', min: 100, cls: 'level-silver', tcls: 't-silver', icon: '🥈' },
-    { name: '🏆 黃金級', min: 130, cls: 'level-gold', tcls: 't-gold', icon: '🏆' },
-    { name: '💎 鑽石級', min: 150, cls: 'level-diamond', tcls: 't-diamond', icon: '💎' },
+    { name: '合格級', min: 60, cls: 'level-pass', tcls: 't-pass', icon: '✅', color: '#3fb950' },
+    { name: '🥉 銅級', min: 70, cls: 'level-copper', tcls: 't-copper', icon: '🥉', color: '#b87333' },
+    { name: '🥈 銀級', min: 100, cls: 'level-silver', tcls: 't-silver', icon: '🥈', color: '#94a3b8' },
+    { name: '🏆 黃金級', min: 130, cls: 'level-gold', tcls: 't-gold', icon: '🏆', color: '#fbbf24' },
+    { name: '💎 鑽石級', min: 150, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
   ],
   indicators: [
     {
@@ -1360,6 +1403,106 @@ const VERSION_2024 = {
 };
 
 // ============================================================
+// 綠建築 EEWH-BC（基本型）
+// 等級門檻：RS 九大指標全評估（新北市建築師公會 2023/06 簡報；綠建築執行說明）
+//   合格 20≦RS<37、銅 37≦RS<45、銀 45≦RS<53、黃金 53≦RS<64、鑽石 RS≧64
+// 取得標章條件：至少通過 4 項指標，且必須含「日常節能」「水資源」兩項必要指標
+// ⚠ 各指標配分上限為二手資料整理，verified:false 者尤其需對照
+//   《綠建築評估手冊—基本型(EEWH-BC) 2023年版》修正。只需改 EEWH_CAPS 即可。
+// ============================================================
+const EEWH_CAPS = {
+  g1: { max: 9,  verified: true  },   // 生物多樣性
+  g2: { max: 9,  verified: true  },   // 綠化量
+  g3: { max: 9,  verified: true  },   // 基地保水
+  g4: { max: 25, verified: false },   // 日常節能（外殼9 + 空調16 為舊版資料）
+  g5: { max: 8,  verified: true  },   // CO2減量
+  g6: { max: 8,  verified: true  },   // 廢棄物減量
+  g7: { max: 17, verified: false },   // 室內環境（暫定，未查到來源）
+  g8: { max: 8,  verified: true  },   // 水資源（有資料顯示2023版範例得分達9.0，待核對）
+  g9: { max: 5,  verified: true  },   // 污水垃圾改善
+};
+const _gAll = n => ({ office: n, residential: n, commercial: n });
+function _gInd(id, label, icon, color, category, required, subcats) {
+  const c = EEWH_CAPS[id];
+  return { id, label, icon, color, category, required, verified: c.verified,
+           maxByType: _gAll(c.max), subcats };
+}
+const _gGate = (id, label, note) => ({ id, label, note, type: 'gate' });
+const _gNum = (id, label, max, note) => ({ id, label, note, type: 'number', max });
+
+const VERSION_EEWH = {
+  id: 'eewh', label: '綠建築 EEWH-BC', family: 'gb', icon: '🌿',
+  hasTypes: false, maxMode: 'sum', maxScore: 0,
+  banner: '⚠ 等級門檻（20/37/45/53/64）與必要指標規則有兩份 2023 年資料互相印證；各指標配分上限為二手整理，標有「待核對」者請對照《綠建築評估手冊 基本型 2023年版》。各指標得分請以官方計算表算出後填入。',
+  levels: [
+    { name: '合格級',  min: 20, cls: 'level-pass',    tcls: 't-pass',    icon: '✅', color: '#3fb950' },
+    { name: '🥉 銅級',   min: 37, cls: 'level-copper',  tcls: 't-copper',  icon: '🥉', color: '#b87333' },
+    { name: '🥈 銀級',   min: 45, cls: 'level-silver',  tcls: 't-silver',  icon: '🥈', color: '#94a3b8' },
+    { name: '🏆 黃金級', min: 53, cls: 'level-gold',    tcls: 't-gold',    icon: '🏆', color: '#fbbf24' },
+    { name: '💎 鑽石級', min: 64, cls: 'level-diamond', tcls: 't-diamond', icon: '💎', color: '#a5f3fc' },
+  ],
+  // 取得標章的門檻條件：回傳 { ok, notes[] }
+  gateCheck(ctx) {
+    const passed = ctx.indicators.filter(i => i.passed);
+    const notes = [];
+    for (const i of ctx.indicators) if (i.required && !i.passed) notes.push(`必要指標「${i.label}」尚未通過`);
+    if (passed.length < 4) notes.push(`通過指標 ${passed.length} / 至少 4 項`);
+    return { ok: notes.length === 0, notes, summary: `已通過 ${passed.length} / 9 項指標` };
+  },
+  indicators: [
+    _gInd('g1', '生物多樣性', '🦋', 3, '生態', false, [
+      { id: 'g1_1', label: '1.1 生物多樣性指標', items: [
+        _gGate('g1_1_p', '本指標已通過基準值'),
+        _gNum('g1_1_s', '生物多樣性 評估得分', EEWH_CAPS.g1.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g2', '綠化量', '🌳', 3, '生態', false, [
+      { id: 'g2_1', label: '2.1 綠化量指標', items: [
+        _gGate('g2_1_p', '本指標已通過基準值（綠化量達法定標準）'),
+        _gNum('g2_1_s', '綠化量 評估得分', EEWH_CAPS.g2.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g3', '基地保水', '💧', 3, '生態', false, [
+      { id: 'g3_1', label: '3.1 基地保水指標', items: [
+        _gGate('g3_1_p', '本指標已通過基準值（基地保水達法定標準）'),
+        _gNum('g3_1_s', '基地保水 評估得分', EEWH_CAPS.g3.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g4', '日常節能', '⚡', 4, '節能', true, [
+      { id: 'g4_1', label: '4.1 外殼 / 空調 / 照明（三項皆須通過）', items: [
+        _gGate('g4_1_p1', '外殼節能 (EEV) 已通過基準值'),
+        _gGate('g4_1_p2', '空調節能 (EAC) 已通過基準值'),
+        _gGate('g4_1_p3', '照明節能 (EL) 已通過基準值'),
+        _gNum('g4_1_s1', '外殼節能 評估得分', 9, '舊版資料：EEV 上限 9 分，待核對'),
+        _gNum('g4_1_s2', '空調節能 評估得分', 16, '舊版資料：EAC 上限 16 分，待核對'),
+      ]}]),
+    _gInd('g5', 'CO₂減量', '🌫', 5, '減廢', false, [
+      { id: 'g5_1', label: '5.1 CO₂減量指標', items: [
+        _gGate('g5_1_p', '本指標已通過基準值'),
+        _gNum('g5_1_s', 'CO₂減量 評估得分', EEWH_CAPS.g5.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g6', '廢棄物減量', '♻️', 6, '減廢', false, [
+      { id: 'g6_1', label: '6.1 廢棄物減量指標', items: [
+        _gGate('g6_1_p', '本指標已通過基準值'),
+        _gNum('g6_1_s', '廢棄物減量 評估得分', EEWH_CAPS.g6.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g7', '室內環境', '🏠', 7, '健康', false, [
+      { id: 'g7_1', label: '7.1 音 / 光 / 通風 / 建材', items: [
+        _gGate('g7_1_p', '本指標已通過基準值'),
+        _gNum('g7_1_s', '室內環境 評估得分', EEWH_CAPS.g7.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g8', '水資源', '🚰', 1, '健康', true, [
+      { id: 'g8_1', label: '8.1 水資源指標', items: [
+        _gGate('g8_1_p', '本指標已通過基準值（省水器材等）'),
+        _gNum('g8_1_s', '水資源 評估得分', EEWH_CAPS.g8.max, '依手冊評估表計算後填入'),
+      ]}]),
+    _gInd('g9', '污水垃圾改善', '🗑', 8, '健康', false, [
+      { id: 'g9_1', label: '9.1 污水垃圾改善指標', items: [
+        _gGate('g9_1_p', '本指標已通過基準值'),
+        _gNum('g9_1_s', '污水垃圾改善 評估得分', EEWH_CAPS.g9.max, '依手冊評估表計算後填入'),
+      ]}]),
+  ]
+};
+VERSION_EEWH.easy = {};
+
+// ============================================================
 // AI建議取分項目（true=check項目勾選、數字=tier建議取分值）
 // 來源：依據智慧建築產業顧問資料，「安全防災指標最容易取分，IoT基礎設施最難」
 // ============================================================
@@ -1437,19 +1580,33 @@ const EASY_2024 = {
   'i6_5_1': 8,      // 智慧管理雲平台 + 智慧應用（3+5=8分）
 };
 
+VERSION_2016.easy = EASY_2016;
+VERSION_2024.easy = EASY_2024;
+
 // ============================================================
-// STATE
+// SCHEMES（評估制度註冊表）與 STATE
+// 新增制度：定義 VERSION_xxx 並加進 SCHEMES 即可，引擎不必再改
 // ============================================================
-let currentVersion = '2024';
+const SCHEMES = { sb2016: VERSION_2016, sb2024: VERSION_2024, eewh: VERSION_EEWH };
+const STATE = {}; // schemeId -> { scores, countChecks, cableTypes }（各制度分數互不干擾）
+function stateOf(id) {
+  return STATE[id] || (STATE[id] = { scores: {}, countChecks: {}, cableTypes: {} });
+}
+let currentVersion = '2024';          // 智慧建築使用的版本（2016 / 2024）
+let currentScheme = 'sb2024';         // 目前編輯中的制度
+let enabledLabels = { sb: true, gb: false }; // 本案需要的標章（至少一個）
 let currentType = 'office'; // office, residential, commercial
-const scores = {}; // { itemId: value } — check: 0|pts, tier: 0|tierValue
-const countChecks = {}; // itemId -> Set of checked subitem indices (for type:'count')
-const cableTypes = {};  // itemId -> 'optic'|'copper' (for i1_1_2 cableType:true)
+let { scores, countChecks, cableTypes } = stateOf(currentScheme);
+function setScheme(id) {
+  currentScheme = id;
+  ({ scores, countChecks, cableTypes } = stateOf(id));
+}
+const familyScheme = fam => fam === 'gb' ? 'eewh' : 'sb' + currentVersion;
 let lastSelectAll = null; // null=none, false=不含加分, true=全加分, 'easy'=AI建議
 const openIndIds = new Set(); // tracks which indicator bodies are currently open
 
 function getVersionData() {
-  return currentVersion === '2016' ? VERSION_2016 : VERSION_2024;
+  return SCHEMES[currentScheme];
 }
 
 // ============================================================
@@ -1504,6 +1661,10 @@ function getItemScore(item) {
   const val = scores[item.id] || 0;
   if (item.type === 'check') {
     return val ? item.pts : 0;
+  } else if (item.type === 'gate') {
+    return 0; // 通過判定，不計分
+  } else if (item.type === 'number') {
+    return Math.min(Math.max(Number(val) || 0, 0), item.max);
   } else if (item.type === 'tier') {
     return Number(val) || 0;
   } else if (item.type === 'count') {
@@ -1536,6 +1697,37 @@ function calcIndicatorScore(ind) {
   return Math.min(total, max);
 }
 
+function isIndicatorPassed(ind) {
+  const gates = [];
+  for (const sub of ind.subcats) for (const it of sub.items) if (it.type === 'gate') gates.push(it);
+  return gates.length > 0 && gates.every(g => !!scores[g.id]);
+}
+
+// 回傳目前制度的完整評估結果（含必要指標門檻）
+function evaluateCurrent() {
+  const data = getVersionData();
+  const total = Math.round(calcTotalScore() * 10) / 10;
+  const max = data.maxMode === 'fixed'
+    ? data.maxScore
+    : data.indicators.reduce((s, ind) => s + (ind.maxByType[currentType] || 0), 0);
+  let gate = null;
+  if (data.gateCheck) {
+    gate = data.gateCheck({ total, indicators: data.indicators.map(ind =>
+      ({ id: ind.id, label: ind.label, required: !!ind.required, passed: isIndicatorPassed(ind) })) });
+  }
+  const level = (gate && !gate.ok) ? null : getLevel(total);
+  return { total, max, gate, level, data };
+}
+
+// 暫時切換到指定制度取得評估結果（用於整合總覽）
+function evaluateScheme(id) {
+  const prev = currentScheme;
+  setScheme(id);
+  const r = evaluateCurrent();
+  setScheme(prev);
+  return r;
+}
+
 function calcTotalScore() {
   const data = getVersionData();
   let total = 0;
@@ -1562,45 +1754,42 @@ function getNextLevel(score) {
   return null;
 }
 
+const plainName = n => n.replace(/^[^一-龥A-Za-z]+/, '');
+
 function updateScores() {
-  const total = calcTotalScore();
-  const data = getVersionData();
+  const ev = evaluateCurrent();
+  const { total, max: maxScore, gate, level, data } = ev;
 
   // Update circle
   document.getElementById('totalScore').textContent = total;
-  const maxScore = currentVersion === '2016'
-    ? data.indicators.reduce((s, ind) => s + (ind.maxByType[currentType] || 0), 0)
-    : data.maxScore;
   document.getElementById('maxScoreLabel').textContent = `/ ${maxScore}分`;
   // sync mini bar
   document.getElementById('miniScore').textContent = total;
   document.getElementById('miniMax').textContent = `/ ${maxScore}分`;
-  const pct = total / maxScore;
+  const pct = maxScore ? total / maxScore : 0;
   const circ = 264;
   const arc = document.getElementById('scoreArc');
-  arc.style.strokeDashoffset = circ * (1 - pct);
+  arc.style.strokeDashoffset = circ * (1 - Math.min(pct, 1));
 
-  // Color arc by level
-  const level = getLevel(total);
-  if (!level) {
-    arc.style.stroke = '#8b949e';
-  } else if (level.cls.includes('diamond')) arc.style.stroke = '#a5f3fc';
-  else if (level.cls.includes('gold')) arc.style.stroke = '#fbbf24';
-  else if (level.cls.includes('silver')) arc.style.stroke = '#94a3b8';
-  else if (level.cls.includes('copper')) arc.style.stroke = '#b87333';
-  else arc.style.stroke = '#3fb950';
+  // Color arc by level（等級自帶 color，新增等級不必改程式）
+  arc.style.stroke = level ? level.color : '#8b949e';
 
   // Level badge
   const badge = document.getElementById('levelBadge');
   const miniBadge = document.getElementById('miniBadge');
   const nextLevelEl = document.getElementById('nextLevelText');
+  const gateEl = document.getElementById('gateNote');
+  const first = data.levels[0];
+  const lastName = plainName(data.levels[data.levels.length - 1].name);
   if (!level) {
+    const txt = `🔘 尚未達${plainName(first.name)}`;
     badge.className = 'level-badge level-none';
-    badge.textContent = '🔘 尚未達銅級';
+    badge.textContent = txt;
     miniBadge.className = 'level-badge level-none';
-    miniBadge.textContent = '🔘 尚未達銅級';
-    const first = data.levels[0];
-    nextLevelEl.innerHTML = `距 <span>${first.name}</span> 還需 <span>${first.min - total}</span> 分`;
+    miniBadge.textContent = txt;
+    nextLevelEl.innerHTML = total >= first.min
+      ? `分數已達 <span>${first.name}</span>，但尚未滿足門檻條件`
+      : `距 <span>${first.name}</span> 還需 <span>${Math.round((first.min - total) * 10) / 10}</span> 分`;
   } else {
     badge.className = 'level-badge ' + level.cls;
     badge.textContent = level.name;
@@ -1608,27 +1797,37 @@ function updateScores() {
     miniBadge.textContent = level.name;
     const next = getNextLevel(total);
     if (next) {
-      nextLevelEl.innerHTML = `距 <span>${next.name}</span> 還需 <span>${next.min - total}</span> 分`;
+      nextLevelEl.innerHTML = `距 <span>${next.name}</span> 還需 <span>${Math.round((next.min - total) * 10) / 10}</span> 分`;
     } else {
-      nextLevelEl.innerHTML = '🎉 已達最高等級 <span>鑽石級</span>！';
+      nextLevelEl.innerHTML = `🎉 已達最高等級 <span>${lastName}</span>！`;
     }
+  }
+
+  // 門檻條件（必要指標等）
+  if (gate) {
+    gateEl.style.display = 'block';
+    gateEl.className = 'gate-note' + (gate.ok ? ' ok' : '');
+    gateEl.innerHTML = (gate.ok ? '✅ 門檻條件已滿足' : '⛔ 未滿足門檻條件：' + gate.notes.join('；'))
+      + `<br>${gate.summary}`;
+  } else {
+    gateEl.style.display = 'none';
   }
 
   // 2016 合格 prerequisite note
   const passNote = document.getElementById('passNote2016');
-  if (passNote) passNote.style.display = currentVersion === '2016' ? 'block' : 'none';
+  if (passNote) passNote.style.display = data.passChip ? 'block' : 'none';
 
   // Threshold chips
   const row = document.getElementById('thresholdRow');
   row.innerHTML = '';
   for (const l of data.levels) {
     const chip = document.createElement('div');
-    chip.className = 'threshold-chip ' + l.tcls + (total >= l.min ? ' reached' : '');
+    chip.className = 'threshold-chip ' + l.tcls + (level && total >= l.min ? ' reached' : '');
     chip.textContent = `${l.name} ≥${l.min}分`;
     row.appendChild(chip);
   }
   // 2016: append 合格 chip (not score-based)
-  if (currentVersion === '2016') {
+  if (data.passChip) {
     const chip = document.createElement('div');
     chip.className = 'threshold-chip t-pass';
     chip.title = '合格級需符合所有基本規定，不計鼓勵分數';
@@ -1636,6 +1835,8 @@ function updateScores() {
     chip.style.opacity = '0.65';
     row.prepend(chip);
   }
+
+  updateComboSummary();
 
   // Per-indicator bars
   const barsPanel = document.getElementById('indBarsPanel');
@@ -1651,6 +1852,7 @@ function updateScores() {
       <div class="ind-bar-track"><div class="ind-bar-fill" style="width:${Math.round(pctInd*100)}%"></div></div>
       <span class="ind-bar-score">${indScore}/${indMax}</span>
     `;
+    if (data.gateCheck) row.querySelector('.ind-bar-label').textContent += isIndicatorPassed(ind) ? ' ✓' : '';
     barsPanel.appendChild(row);
   }
 
@@ -1660,7 +1862,7 @@ function updateScores() {
     if (badge) {
       const s = calcIndicatorScore(ind);
       const m = ind.maxByType[currentType] || 0;
-      badge.textContent = `${s} / ${m}分`;
+      badge.textContent = `${s} / ${m}分` + (data.gateCheck ? (isIndicatorPassed(ind) ? ' · 已通過' : ' · 未通過') : '');
       badge.style.color = s > 0 ? 'var(--green)' : 'var(--text2)';
     }
     // Update subcat scores
@@ -1705,6 +1907,15 @@ function renderContent(animClass) {
   if (lastSelectAll === false) btns[0].classList.add('active');
   else if (lastSelectAll === true) btns[1].classList.add('active');
   else if (lastSelectAll === 'easy') toolbar.querySelector('.select-easy-btn').classList.add('active');
+  if (!data.easy || Object.keys(data.easy).length === 0) {
+    const eb = toolbar.querySelector('.select-easy-btn'); if (eb) eb.remove();
+  }
+  if (data.banner) {
+    const bn = document.createElement('div');
+    bn.className = 'verify-banner';
+    bn.textContent = data.banner;
+    container.appendChild(bn);
+  }
   container.appendChild(toolbar);
   // Ensure toolbar top is correct after re-render
   requestAnimationFrame(updateToolbarTop);
@@ -1771,7 +1982,8 @@ function getIndicatorSub(ind) {
   const data = getVersionData();
   let count = 0;
   for (const sub of ind.subcats) count += sub.items.length;
-  return `${count} 個評估項目 · 最高 ${ind.maxByType[currentType]} 分`;
+  const extra = (ind.required ? ' · <b>必要指標</b>' : '') + (ind.verified === false ? '<span class="warn-chip">配分待核對</span>' : '');
+  return `${count} 個評估項目 · 最高 ${ind.maxByType[currentType]} 分${extra}`;
 }
 
 function renderItem(item) {
@@ -1790,6 +2002,14 @@ function renderItem(item) {
     const pts = item.pts || 0;
     controlHtml = `<input type="checkbox" id="chk_${item.id}" ${val ? 'checked' : ''} ${isNA ? 'disabled' : ''} onchange="onCheck('${item.id}', this.checked, ${pts})">`;
     ptsText = `+${pts}分`;
+  } else if (item.type === 'gate') {
+    controlHtml = `<input type="checkbox" id="chk_${item.id}" ${val ? 'checked' : ''} onchange="onCheck('${item.id}', this.checked, 1)">`;
+    ptsText = val ? '✅ 通過' : '未通過';
+  } else if (item.type === 'number') {
+    controlHtml = `<input type="number" class="num-input" id="num_${item.id}" min="0" max="${item.max}" step="0.1" ` +
+      `value="${val || ''}" placeholder="0" oninput="onNumber('${item.id}', this.value)">` +
+      `<span class="num-hint">上限 ${item.max} 分</span>`;
+    ptsText = curScore > 0 ? `+${curScore}分` : `0分`;
   } else if (item.type === 'tier') {
     const tiers = getTiersForItem(item);
     const noteMap = parseTierNotes(item.note);
@@ -1833,16 +2053,16 @@ function renderItem(item) {
     ptsText = cScore > 0 ? `+${cScore}分` : `0分`;
   }
 
-  const easyMap = currentVersion === '2016' ? EASY_2016 : EASY_2024;
+  const easyMap = getVersionData().easy || {};
   const isEasy = item.id in easyMap;
   const easyTag = isEasy && !isNA ? '<span class="easy-chip">💡 AI建議</span>' : '';
-  const refNum = item.id.replace(/^i/, '').replace(/_/g, '.');
+  const refNum = item.id.replace(/^[ig]/, '').replace(/_/g, '.');
   // For tier items, note is parsed into per-tier checkboxes — skip the inline note block
   const noteBlock = (item.note && item.type !== 'tier' && item.type !== 'count') ? `<div class="item-note">${item.note}</div>` : '';
   const labelHtml = `<div class="item-ref">§ ${refNum}</div><div class="item-label${isNA ? ' na' : ''}" style="${isNA ? 'color:var(--text3)' : ''}">${item.label}${isNA ? '<span class="na-chip">不適用</span>' : ''}${easyTag}</div>${noteBlock}`;
   const ptsHtml = `<div class="item-pts${curScore > 0 ? ' active' : ''}" id="pts_${item.id}">${ptsText}</div>`;
 
-  if (item.type === 'check') {
+  if (item.type === 'check' || item.type === 'gate') {
     el.classList.add('is-check');
     el.innerHTML = `
       ${controlHtml}
@@ -1870,12 +2090,20 @@ function refreshItem(item) {
   const curScore = getItemScore(item);
   const isNA = isItemNA(item);
 
-  if (item.type === 'check') {
+  if (item.type === 'check' || item.type === 'gate') {
     const chk = document.getElementById('chk_' + item.id);
     if (chk) chk.checked = !!val;
     const ptsEl = document.getElementById('pts_' + item.id);
     if (ptsEl) {
-      ptsEl.textContent = `+${item.pts}分`;
+      ptsEl.textContent = item.type === 'gate' ? (val ? '✅ 通過' : '未通過') : `+${item.pts}分`;
+      ptsEl.className = 'item-pts' + ((item.type === 'gate' ? !!val : curScore > 0) ? ' active' : '');
+    }
+  } else if (item.type === 'number') {
+    const inp = document.getElementById('num_' + item.id);
+    if (inp) inp.value = val || '';
+    const ptsEl = document.getElementById('pts_' + item.id);
+    if (ptsEl) {
+      ptsEl.textContent = curScore > 0 ? `+${curScore}分` : '0分';
       ptsEl.className = 'item-pts' + (curScore > 0 ? ' active' : '');
     }
   } else if (item.type === 'tier') {
@@ -1925,6 +2153,23 @@ function onCheck(itemId, checked, pts) {
   const ptsEl = document.getElementById('pts_' + itemId);
   if (ptsEl) {
     ptsEl.className = 'item-pts' + (checked ? ' active' : '');
+    const it = _findItem(itemId);
+    if (it && it.type === 'gate') ptsEl.textContent = checked ? '✅ 通過' : '未通過';
+  }
+  updateScores();
+}
+
+function onNumber(itemId, raw) {
+  const item = _findItem(itemId);
+  if (!item) return;
+  let v = parseFloat(raw);
+  if (!isFinite(v) || v < 0) v = 0;
+  scores[itemId] = v;           // 輸入框保留使用者輸入；計分時才套用上限
+  const cur = getItemScore(item);
+  const ptsEl = document.getElementById('pts_' + itemId);
+  if (ptsEl) {
+    ptsEl.textContent = cur > 0 ? `+${cur}分` : '0分';
+    ptsEl.className = 'item-pts' + (cur > 0 ? ' active' : '');
   }
   updateScores();
 }
@@ -2074,9 +2319,8 @@ function switchVersion(ver) {
     b.classList.toggle('active', b.textContent === ver + '版');
   });
   slidePill('versionPill', document.querySelector('.version-btn.active'));
-  const typeBar = document.getElementById('typeBar');
-  typeBar.classList.toggle('visible', ver === '2016');
-  requestAnimationFrame(updateHeaderHeight);
+  setScheme('sb' + ver);
+  refreshChrome();
   renderContent(anim);
 }
 
@@ -2089,6 +2333,72 @@ function switchType(type) {
   });
   slidePill('typePill', document.querySelector('.type-btn.active'));
   renderContent('anim-up');
+}
+
+// ── 標章（智慧 / 綠建築 / 整合）──────────────────────────────
+function activeFamily() { return getVersionData().family; }
+
+function refreshChrome() {
+  const data = getVersionData();
+  const both = enabledLabels.sb && enabledLabels.gb;
+  document.getElementById('chipSb').classList.toggle('on', enabledLabels.sb);
+  document.getElementById('chipGb').classList.toggle('on', enabledLabels.gb);
+  document.getElementById('viewTabs').classList.toggle('visible', both);
+  document.getElementById('tabSb').classList.toggle('active', data.family === 'sb');
+  document.getElementById('tabGb').classList.toggle('active', data.family === 'gb');
+  document.getElementById('versionToggle').style.display = data.family === 'sb' ? '' : 'none';
+  document.getElementById('typeBar').classList.toggle('visible', !!data.hasTypes);
+  const title = both ? '🏢🌿 智慧＋綠建築整合評估' : (enabledLabels.gb ? '🌿 綠建築評估' : '🏢 智慧建築評估');
+  document.getElementById('mainTitle').innerHTML = `${title} <span>計分工具</span>`;
+  requestAnimationFrame(() => {
+    slidePill('versionPill', document.querySelector('.version-btn.active'));
+    slidePill('typePill', document.querySelector('.type-btn.active'));
+    updateHeaderHeight();
+  });
+}
+
+function toggleLabel(fam) {
+  const other = fam === 'sb' ? 'gb' : 'sb';
+  if (enabledLabels[fam] && !enabledLabels[other]) return; // 至少保留一個標章
+  enabledLabels[fam] = !enabledLabels[fam];
+  if (!enabledLabels[activeFamily()]) setScheme(familyScheme(other));
+  else if (enabledLabels[fam] && activeFamily() !== fam && !enabledLabels[other]) setScheme(familyScheme(fam));
+  lastSelectAll = null;
+  openIndIds.clear();
+  refreshChrome();
+  renderContent('anim-up');
+}
+
+function setView(fam) {
+  if (!enabledLabels[fam] || activeFamily() === fam) return;
+  setScheme(familyScheme(fam));
+  lastSelectAll = null;
+  openIndIds.clear();
+  refreshChrome();
+  renderContent(fam === 'gb' ? 'anim-right' : 'anim-left');
+}
+
+// 整合總覽：兩個標章各自的分數與等級（案子不一定兩個都需要）
+function updateComboSummary() {
+  const box = document.getElementById('comboSummary');
+  const mini = document.getElementById('miniOther');
+  const both = enabledLabels.sb && enabledLabels.gb;
+  if (!both) { box.style.display = 'none'; mini.textContent = ''; return; }
+  box.style.display = 'flex';
+  box.innerHTML = '';
+  let otherTxt = '';
+  for (const fam of ['sb', 'gb']) {
+    const id = familyScheme(fam);
+    const r = evaluateScheme(id);
+    const name = fam === 'sb' ? '🏢 智慧建築' : '🌿 綠建築';
+    const lv = r.level ? r.level.name : (r.gate && !r.gate.ok ? '未滿足門檻' : '未達標');
+    const el = document.createElement('div');
+    el.className = 'combo-item' + (activeFamily() === fam ? ' active' : '');
+    el.textContent = `${name}：${r.total}/${r.max}分 · ${lv}`;
+    box.appendChild(el);
+    if (activeFamily() !== fam) otherTxt = `${name} ${r.total}分 · ${lv}`;
+  }
+  mini.textContent = otherTxt;
 }
 
 function togglePanel() {
@@ -2139,6 +2449,10 @@ function selectAll(includeMaxTier) {
         if (item.naTypes && item.naTypes.includes(currentType)) continue;
         if (item.type === 'check') {
           scores[item.id] = item.pts;
+        } else if (item.type === 'gate') {
+          scores[item.id] = 1;
+        } else if (item.type === 'number' && includeMaxTier) {
+          scores[item.id] = item.max;
         } else if (item.type === 'tier' && includeMaxTier) {
           const tiers = item.tierByType ? (item.tierByType[currentType] || item.tiers) : item.tiers;
           scores[item.id] = tiers[tiers.length - 1];
@@ -2157,7 +2471,7 @@ function selectEasy() {
   for (const k in scores) delete scores[k];
   for (const k in countChecks) delete countChecks[k];
   const data = getVersionData();
-  const easyMap = currentVersion === '2016' ? EASY_2016 : EASY_2024;
+  const easyMap = data.easy || {};
   for (const ind of data.indicators) {
     for (const sub of ind.subcats) {
       for (const item of sub.items) {
@@ -2180,6 +2494,7 @@ function selectEasy() {
 }
 
 // Init
+refreshChrome();
 renderContent();
 // Init pills (no transition on first render)
 requestAnimationFrame(() => {
