@@ -655,6 +655,8 @@
   .threshold-chip.clickable { cursor:pointer; }
   .threshold-chip.target { outline:2px solid currentColor; outline-offset:2px; opacity:1; }
   .gate-note.pend { color:var(--text2); }
+  .elv-hint { display:block; font-size:11px; opacity:.75; }
+  @media (max-width: 600px) { .elv-hint { display:none; } }
   .gate-note { margin-top:6px; font-size:12px; color:var(--orange); line-height:1.5; }
   .gate-note.ok { color:var(--green); }
   .verify-banner { margin:0 0 10px; padding:8px 12px; border:1px solid rgba(210,153,34,.5); border-radius:8px;
@@ -1481,6 +1483,7 @@ const VERSION_EEWH2023 = {
     return { ok: !failed.length && !pend.length, possible: !failed.length,
              notes: failed.map(i => `必要指標「${i.label}」尚未合格`),
              pendingNotes: pend.map(i => `必要指標「${i.label}」待提供`),
+             pendingLabels: pend.map(i => i.label), passedCount: req.filter(i => i.passed).length, reqCount: req.length,
              summary: `必要指標 ${req.filter(i => i.passed).length} / ${req.length} 項合格` +
                       (pend.length ? `（${pend.length} 項待提供）` : '') + (scores.g1_x ? '（免評估生物多樣性）' : '') };
   },
@@ -2050,17 +2053,24 @@ function updateScores() {
     const upName = pend.upper ? pend.upper.name : '無法達標（必要指標未合格）';
     const need = Math.max(0, Math.round((tgt.min - total) * 10) / 10);
     let needTxt;
-    if (need <= 0) needTxt = `✅ 已確認的 ${total} 分已達 ${tgt.name}`;
-    else if (need > pend.max) needTxt = `⛔ 待提供項目即使拿滿（${pend.max} 分）也無法達 ${tgt.name}（還差 ${need} 分）`;
-    else needTxt = `要達 ${tgt.name}（≥${tgt.min} 分），待提供項目合計至少需 <span>${need}</span> 分（約占其上限 ${pend.max} 分的 ${Math.round(need / pend.max * 100)}%）`;
-    nextLevelEl.innerHTML = `已確認 <span>${total}</span> 分 · 待提供 ${pend.list.length} 項（最高共 ${pend.max} 分）` +
-      `<br>可達等級：<span>${lowName}</span> ～ <span>${upName}</span><br>${needTxt}` +
-      `<span style="display:block;font-size:11px;opacity:.75">點下方等級標籤可切換目標等級</span>`;
+    if (need <= 0) needTxt = `✅ 已確認 ${total} 分已達 ${tgt.name}`;
+    else if (need > pend.max) needTxt = `⛔ 待提供項目拿滿（${pend.max} 分）也達不到 ${tgt.name}（差 ${need} 分）`;
+    else needTxt = `達 ${tgt.name}（≥${tgt.min}）需待提供合計 ≥ <span>${need}</span> 分（${Math.round(need / pend.max * 100)}%）`;
+    nextLevelEl.innerHTML = `已確認 <span>${total}</span> 分 · 待提供 ${pend.list.length} 項（最高 ${pend.max} 分）` +
+      `<br>可達：<span>${lowName}</span> ～ <span>${upName}</span><br>${needTxt}` +
+      `<span class="elv-hint">點下方等級標籤可切換目標等級</span>`;
     if (gate) {
-      const all = gate.notes.concat(gate.pendingNotes || []);
       gateEl.style.display = 'block';
-      gateEl.className = 'gate-note' + (gate.notes.length ? '' : (all.length ? ' pend' : ' ok'));
-      gateEl.innerHTML = (gate.notes.length ? '⛔ ' : (all.length ? '⏳ ' : '✅ ')) + (all.length ? all.join('；') + '<br>' : '') + gate.summary;
+      if (gate.notes.length) { // 已填寫但未合格：沿用完整說明
+        gateEl.className = 'gate-note';
+        gateEl.innerHTML = '⛔ ' + gate.notes.concat(gate.pendingNotes || []).join('；') + `<br>${gate.summary}`;
+      } else if (gate.pendingLabels && gate.pendingLabels.length) { // 只有待提供：併成一行
+        gateEl.className = 'gate-note pend';
+        gateEl.innerHTML = `⏳ 必要指標待提供：${gate.pendingLabels.join('、')}（${gate.passedCount}/${gate.reqCount} 項合格）`;
+      } else {
+        gateEl.className = 'gate-note ok';
+        gateEl.innerHTML = '✅ ' + gate.summary;
+      }
     }
   }
 
