@@ -632,17 +632,8 @@
     color:var(--text2); font-size:12px; cursor:pointer; transition:all .15s; }
   .label-chip.on { border-color:var(--accent); color:var(--accent); background:rgba(88,166,255,.12); }
   .label-chip.gb.on { border-color:var(--green); color:var(--green); background:rgba(63,185,80,.12); }
-  .view-tabs { display:none; gap:4px; margin-left:auto; }
-  .view-tabs.visible { display:flex; }
-  .view-tab { padding:4px 12px; border-radius:6px; border:1px solid var(--border); background:transparent;
-    color:var(--text2); font-size:12px; cursor:pointer; }
-  .view-tab.active { background:var(--accent2); border-color:var(--accent2); color:#fff; }
-  .view-tab.gb.active { background:#238636; border-color:#238636; }
   .gate-note { margin-top:6px; font-size:12px; color:var(--orange); line-height:1.5; }
   .gate-note.ok { color:var(--green); }
-  .combo-summary { margin-top:8px; font-size:12px; color:var(--text2); display:flex; gap:8px; flex-wrap:wrap; }
-  .combo-item { padding:2px 8px; border:1px solid var(--border); border-radius:6px; }
-  .combo-item.active { border-color:var(--accent); color:var(--text); }
   .verify-banner { margin:0 0 10px; padding:8px 12px; border:1px solid rgba(210,153,34,.5); border-radius:8px;
     background:rgba(210,153,34,.1); color:var(--yellow); font-size:12px; line-height:1.6; }
   .warn-chip { display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; font-size:10px;
@@ -650,7 +641,6 @@
   .num-input { width:90px; padding:4px 8px; border-radius:6px; border:1px solid var(--border);
     background:var(--bg3); color:var(--text); font-size:14px; }
   .num-hint { margin-left:8px; font-size:11px; color:var(--text2); }
-  .score-mini .mini-other { font-size:12px; color:var(--text2); margin-left:8px; white-space:nowrap; }
 
   @media (max-width: 600px) {
     .score-panel-inner { grid-template-columns: 1fr; }
@@ -672,12 +662,8 @@
   </div>
   <div class="label-bar" id="labelBar">
     <span class="type-label">評估標章：</span>
-    <button class="label-chip on" id="chipSb" onclick="toggleLabel('sb')">🏢 智慧建築</button>
-    <button class="label-chip gb" id="chipGb" onclick="toggleLabel('gb')">🌿 綠建築 EEWH</button>
-    <div class="view-tabs" id="viewTabs">
-      <button class="view-tab active" id="tabSb" onclick="setView('sb')">🏢 編輯智慧建築</button>
-      <button class="view-tab gb" id="tabGb" onclick="setView('gb')">🌿 編輯綠建築</button>
-    </div>
+    <button class="label-chip on" id="chipSb" onclick="setLabel('sb')">🏢 智慧建築</button>
+    <button class="label-chip gb" id="chipGb" onclick="setLabel('gb')">🌿 綠建築</button>
   </div>
   <div class="type-bar" id="typeBar">
     <span class="type-label">建築類別：</span>
@@ -716,7 +702,6 @@
           ✅ 合格級 = 符合所有基本規定（不計鼓勵分數，需另行審查）
         </div>
         <div class="gate-note" id="gateNote" style="display:none"></div>
-        <div class="combo-summary" id="comboSummary" style="display:none"></div>
       </div>
 
       <div class="ind-bars" id="indBarsPanel"></div>
@@ -728,7 +713,6 @@
     <span class="score-mini-num" id="miniScore">0</span>
     <span class="score-mini-slash" id="miniMax">/ 200分</span>
     <div class="level-badge level-none" id="miniBadge">🔘 尚未達標</div>
-    <span class="mini-other" id="miniOther"></span>
     <div style="flex:1"></div>
     <button class="panel-toggle-btn" id="panelToggleBtn" onclick="togglePanel()">▲ 收折取分儀表</button>
   </div>
@@ -1676,7 +1660,6 @@ function stateOf(id) {
 }
 const currentVersions = { sb: '2024', gb: '2023' }; // 各標章目前選用的版本
 let currentScheme = 'sb2024';         // 目前編輯中的制度
-let enabledLabels = { sb: true, gb: false }; // 本案需要的標章（至少一個）
 let currentType = 'office'; // office, residential, commercial
 let { scores, countChecks, cableTypes } = stateOf(currentScheme);
 function setScheme(id) {
@@ -1855,15 +1838,6 @@ function evaluateCurrent() {
   return { total, max, gate, level, data };
 }
 
-// 暫時切換到指定制度取得評估結果（用於整合總覽）
-function evaluateScheme(id) {
-  const prev = currentScheme;
-  setScheme(id);
-  const r = evaluateCurrent();
-  setScheme(prev);
-  return r;
-}
-
 function calcTotalScore() {
   const data = getVersionData();
   let total = 0;
@@ -1975,8 +1949,6 @@ function updateScores() {
     chip.style.opacity = '0.65';
     row.prepend(chip);
   }
-
-  updateComboSummary();
 
   // Per-indicator bars
   const barsPanel = document.getElementById('indBarsPanel');
@@ -2501,20 +2473,16 @@ function switchType(type) {
   renderContent('anim-up');
 }
 
-// ── 標章（智慧 / 綠建築 / 整合）──────────────────────────────
+// ── 標章（智慧建築 / 綠建築）：一次只評估一種，各自的版本與勾選狀態分開保存 ──────────
 function activeFamily() { return getVersionData().family; }
 
 function refreshChrome() {
   const data = getVersionData();
-  const both = enabledLabels.sb && enabledLabels.gb;
-  document.getElementById('chipSb').classList.toggle('on', enabledLabels.sb);
-  document.getElementById('chipGb').classList.toggle('on', enabledLabels.gb);
-  document.getElementById('viewTabs').classList.toggle('visible', both);
-  document.getElementById('tabSb').classList.toggle('active', data.family === 'sb');
-  document.getElementById('tabGb').classList.toggle('active', data.family === 'gb');
+  document.getElementById('chipSb').classList.toggle('on', data.family === 'sb');
+  document.getElementById('chipGb').classList.toggle('on', data.family === 'gb');
   renderVersionToggle();
   document.getElementById('typeBar').classList.toggle('visible', !!data.hasTypes);
-  const title = both ? '🏢🌿 智慧＋綠建築整合評估' : (enabledLabels.gb ? '🌿 綠建築評估' : '🏢 智慧建築評估');
+  const title = data.family === 'gb' ? '🌿 綠建築評估' : '🏢 智慧建築評估';
   document.getElementById('mainTitle').innerHTML = `${title} <span>計分工具</span>`;
   requestAnimationFrame(() => {
     slidePill('typePill', document.querySelector('.type-btn.active'));
@@ -2522,48 +2490,13 @@ function refreshChrome() {
   });
 }
 
-function toggleLabel(fam) {
-  const other = fam === 'sb' ? 'gb' : 'sb';
-  if (enabledLabels[fam] && !enabledLabels[other]) return; // 至少保留一個標章
-  enabledLabels[fam] = !enabledLabels[fam];
-  if (!enabledLabels[activeFamily()]) setScheme(familyScheme(other));
-  else if (enabledLabels[fam] && activeFamily() !== fam && !enabledLabels[other]) setScheme(familyScheme(fam));
-  lastSelectAll = null;
-  openIndIds.clear();
-  refreshChrome();
-  renderContent('anim-up');
-}
-
-function setView(fam) {
-  if (!enabledLabels[fam] || activeFamily() === fam) return;
+function setLabel(fam) {
+  if (activeFamily() === fam) return;
   setScheme(familyScheme(fam));
   lastSelectAll = null;
   openIndIds.clear();
   refreshChrome();
   renderContent(fam === 'gb' ? 'anim-right' : 'anim-left');
-}
-
-// 整合總覽：兩個標章各自的分數與等級（案子不一定兩個都需要）
-function updateComboSummary() {
-  const box = document.getElementById('comboSummary');
-  const mini = document.getElementById('miniOther');
-  const both = enabledLabels.sb && enabledLabels.gb;
-  if (!both) { box.style.display = 'none'; mini.textContent = ''; return; }
-  box.style.display = 'flex';
-  box.innerHTML = '';
-  let otherTxt = '';
-  for (const fam of ['sb', 'gb']) {
-    const id = familyScheme(fam);
-    const r = evaluateScheme(id);
-    const name = fam === 'sb' ? '🏢 智慧建築' : '🌿 綠建築';
-    const lv = r.level ? r.level.name : (r.gate && !r.gate.ok ? '未滿足門檻' : '未達標');
-    const el = document.createElement('div');
-    el.className = 'combo-item' + (activeFamily() === fam ? ' active' : '');
-    el.textContent = `${name}：${r.total}/${r.max}分 · ${lv}`;
-    box.appendChild(el);
-    if (activeFamily() !== fam) otherTxt = `${name} ${r.total}分 · ${lv}`;
-  }
-  mini.textContent = otherTxt;
 }
 
 function togglePanel() {
